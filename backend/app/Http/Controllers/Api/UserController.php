@@ -43,8 +43,10 @@ class UserController extends Controller
                 ->selectRaw('NULL as profile_photo_path')
                 ->selectRaw('LOWER(name) as sort_key');
 
-            if ($tab === 'Admin') $userQuery->where('role', 'Admin');
-            if ($tab === 'Staff') $userQuery->where('role', 'Staff');
+            if ($tab === 'Admin')
+                $userQuery->where('role', 'Admin');
+            if ($tab === 'Staff')
+                $userQuery->where('role', 'Staff');
             if ($search !== '') {
                 $userQuery->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -124,7 +126,7 @@ class UserController extends Controller
                 ->offset(($page - 1) * $perPage)
                 ->limit($perPage)
                 ->get()
-                ->map(fn ($row) => $this->formatAccountRow($row))
+                ->map(fn($row) => $this->formatAccountRow($row))
                 ->values()
                 ->all();
         }

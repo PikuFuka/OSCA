@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import Dashboard from './Dashboard';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import Dashboard, { DashboardHandle } from './Dashboard';
 import { seniorsAPI, requestsAPI } from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -100,6 +100,36 @@ describe('Dashboard refresh robustness', () => {
     expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument();
   });
 
+  it('revalidates through the handle without swapping in the skeleton', async () => {
+    let resolveRefresh: ((value: any) => void) | undefined;
+    vi.mocked(seniorsAPI.getStatistics)
+      .mockResolvedValueOnce({ ...statsPayload })
+      .mockImplementationOnce(
+        () => new Promise<any>((resolve) => { resolveRefresh = resolve; })
+      );
+    vi.mocked(requestsAPI.getPending).mockResolvedValue({ total: 0, data: [] });
+    vi.mocked(seniorsAPI.getBirthdays).mockResolvedValue({ count: 0, date: '', seniors: [] });
+
+    const ref = React.createRef<DashboardHandle>();
+    render(<Dashboard ref={ref} />);
+
+    expect(await screen.findByText('Active Registry')).toBeInTheDocument();
+    await waitFor(() => expect(seniorsAPI.getStatistics).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      ref.current?.refresh();
+    });
+    await waitFor(() => expect(seniorsAPI.getStatistics).toHaveBeenCalledTimes(2));
+
+    // The request is still pending, but the visible dashboard must stay put:
+    // a background refresh must never flash the skeleton over loaded content.
+    expect(screen.getByText('Active Registry')).toBeInTheDocument();
+
+    await act(async () => {
+      resolveRefresh?.({ ...statsPayload, total: 11, active: 11 });
+    });
+  });
+
   it('refetches and shows new data when the year filter changes', async () => {
     vi.mocked(seniorsAPI.getStatistics).mockResolvedValue({
       ...statsPayload,
@@ -154,5 +184,48 @@ describe('Dashboard refresh robustness', () => {
     expect(text.indexOf('72')).toBeGreaterThan(-1);
     expect(text.indexOf('72')).toBeLessThan(text.indexOf('68'));
     expect(text.indexOf('68')).toBeLessThan(text.indexOf('65'));
+  });
+
+  it('shows clear empty states instead of blank labels when monthly and bracket metrics are zero', async () => {
+    vi.mocked(seniorsAPI.getStatistics).mockResolvedValue({
+      ...statsPayload,
+      deceased: 0,
+      monthlyStats: [
+        { name: 'Jan', male: 0, female: 0, deceased: 0, pending: 0, centenarians: 0 },
+      ],
+      ageRanges: [{ range: '60-65', count: 0 }],
+    });
+    vi.mocked(requestsAPI.getPending).mockResolvedValue({ total: 0, data: [] });
+    vi.mocked(seniorsAPI.getBirthdays).mockResolvedValue({ count: 0, date: '', seniors: [] });
+
+    render(<Dashboard />);
+
+    expect(await screen.findByText('No registrations recorded for the selected period.')).toBeInTheDocument();
+    expect(screen.getByText('No registration activity yet')).toBeInTheDocument();
+    expect(screen.getByText('No age bracket data yet')).toBeInTheDocument();
+    expect(screen.getByText('Zero Variance')).toBeInTheDocument();
+  });
+
+  it('renders relative Dense heatmap tier below 500 members and filters by clicked barangay', async () => {
+    vi.mocked(seniorsAPI.getStatistics).mockResolvedValue({
+      ...statsPayload,
+      allBarangayStats: [
+        { name: 'Anibong', count: 120, intensity: 1 },
+        { name: 'Binan', count: 30, intensity: 0.25 },
+      ],
+    });
+    vi.mocked(requestsAPI.getPending).mockResolvedValue({ total: 0, data: [] });
+    vi.mocked(seniorsAPI.getBirthdays).mockResolvedValue({ count: 0, date: '', seniors: [] });
+
+    render(<Dashboard />);
+
+    const anibongTile = await screen.findByRole('button', { name: /Anibong/i });
+    expect(anibongTile.textContent).toContain('Dense');
+    expect(screen.getByRole('button', { name: /Binan/i }).textContent).toContain('Sparse');
+
+    fireEvent.click(anibongTile);
+    await waitFor(() => {
+      expect(seniorsAPI.getStatistics).toHaveBeenCalledWith('Anibong', 'All Years');
+    });
   });
 });

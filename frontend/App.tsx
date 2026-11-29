@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import LoginView from './components/LoginView';
@@ -8,7 +8,7 @@ import Toast, { ToastType } from './components/Toast';
 
 import { ViewType } from './types';
 
-import Dashboard from './components/Dashboard';
+import Dashboard, { DashboardHandle } from './components/Dashboard';
 import AddMemberForm from './components/AddMemberForm';
 import MemberRegistry from './components/MemberRegistry';
 import Account from './components/Account';
@@ -56,13 +56,13 @@ const toUserFriendlyMessage = (message: string, type: ToastType) => {
   return message;
 };
 
+// Keep the dashboard memoized so unrelated App state changes don't needlessly
+// re-render charts when Dashboard is active.
+const MemoDashboard = React.memo(Dashboard);
+
 const App: React.FC = () => {
   const { user: currentUser, loading, logout, isAuthenticated, checkAuth } = useAuth();
   const [currentView, setCurrentView] = useState<ViewType>(ViewType.DASHBOARD);
-
-  const changeView = useCallback((view: ViewType) => {
-    setCurrentView(view);
-  }, []);
 
   // Resolve the view actually rendered. `currentView` starts as DASHBOARD and
   // the role effect below runs after the first render, so without this guard a
@@ -72,6 +72,42 @@ const App: React.FC = () => {
       ? ViewType.USER_DASHBOARD
       : currentView;
   const [reportSection, setReportSection] = useState<ReportSection | null>(null);
+
+  // Track the rendered view so no-op navigations don't trigger a transition.
+  const effectiveViewRef = useRef(effectiveView);
+  useEffect(() => {
+    effectiveViewRef.current = effectiveView;
+  }, [effectiveView]);
+
+  // The kept-alive dashboard is revalidated through this handle after a
+  // transition, so fresh data never re-renders charts mid-crossfade.
+  const dashboardRef = useRef<DashboardHandle>(null);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [effectiveView]);
+
+  const changeView = useCallback((view: ViewType) => {
+    if (view === effectiveViewRef.current) return;
+    effectiveViewRef.current = view;
+    setCurrentView(view);
+  }, []);
+
+  // Stable props let <MemoDashboard> skip re-rendering when App re-renders for
+  // an unrelated view change. Both handlers are already stable.
+  const handleDashboardNavigate = useCallback(
+    (view: ViewType, targetSection?: ReportSection) => {
+      if (view === ViewType.FINAL_REPORT && targetSection) {
+        setReportSection(targetSection);
+      }
+      changeView(view);
+    },
+    [changeView]
+  );
+
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
 
@@ -177,8 +213,7 @@ const App: React.FC = () => {
       <div className="h-screen w-full flex flex-col items-center justify-center bg-slate-50 relative overflow-hidden">
         {/* Background elements */}
         <div className="absolute inset-0 z-0 opacity-30">
-          <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-200 rounded-full blur-[120px]"></div>
-          <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-amber-100 rounded-full blur-[120px]"></div>
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(191,219,254,0.85),transparent_50%),radial-gradient(circle_at_bottom_right,rgba(254,243,199,0.85),transparent_50%)]"></div>
         </div>
 
         <div className="relative z-10 flex flex-col items-center">
@@ -210,29 +245,33 @@ const App: React.FC = () => {
     );
   }
 
+  const renderDashboard = () => {
+    // Seniors must never mount the admin dashboard (it fires admin-only
+    // requests); the effective-view guard above already prevents it.
+    if (!currentUser || currentUser.role === 'Senior') return null;
+    return (
+      <MemoDashboard
+        ref={dashboardRef}
+        setView={changeView}
+        onCardNavigate={handleDashboardNavigate}
+      />
+    );
+  };
+
   const renderView = () => {
     if (!currentUser) return null;
 
     switch (effectiveView) {
       // Admin / Staff Views
       case ViewType.DASHBOARD:
-        return (
-          <Dashboard
-            setView={changeView}
-            onCardNavigate={(view, targetSection) => {
-              if (view === ViewType.FINAL_REPORT && targetSection) {
-                setReportSection(targetSection);
-              }
-              changeView(view);
-            }}
-          />
-        );
+        return renderDashboard();
       case ViewType.ADD_MEMBER:
         // Used by Seniors (Update) and Staff (Register)
         // If Senior, it acts as "Update Profile"
         return <AddMemberForm 
           currentUser={currentUser} 
           notify={notify}
+          setView={changeView}
           onSuccess={() => {
              if (currentUser.role !== 'Senior') {
                changeView(ViewType.MEMBER_REGISTRY);
@@ -325,7 +364,7 @@ const App: React.FC = () => {
               </div>
               <button 
                 onClick={() => setIsRegistering(false)}
-                className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-slate-700 rounded-ios font-semibold border border-slate-200 hover:bg-slate-50 transition-all shadow-sm"
+                className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-slate-700 rounded-ios font-semibold border border-slate-200 hover:bg-slate-50 transition-colors duration-150 shadow-sm"
               >
                 <ArrowLeft size={18} /> Back to Login
               </button>
@@ -435,7 +474,7 @@ const App: React.FC = () => {
                   await logout();
                   setIsRegistering(false);
                 }}
-                className="px-5 py-2.5 bg-white text-slate-700 rounded-ios font-semibold border border-slate-200 hover:bg-slate-50 transition-all shadow-sm flex items-center justify-center gap-2"
+                className="px-5 py-2.5 bg-white text-slate-700 rounded-ios font-semibold border border-slate-200 hover:bg-slate-50 transition-colors shadow-sm flex items-center justify-center gap-2"
               >
                 <LogOut size={16} />
                 Log Out
@@ -466,7 +505,7 @@ const App: React.FC = () => {
                     onChange={e => setPwForm(p => ({ ...p, current: e.target.value }))}
                     placeholder="Enter current"
                     required
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all"
+                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-[border-color,box-shadow] duration-150"
                   />
                   <button
                     type="button"
@@ -490,7 +529,7 @@ const App: React.FC = () => {
                     placeholder="At least 8 characters"
                     required
                     minLength={8}
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all"
+                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-[border-color,box-shadow] duration-150"
                   />
                   <button
                     type="button"
@@ -518,7 +557,7 @@ const App: React.FC = () => {
                     placeholder="Repeat new password"
                     required
                     minLength={8}
-                    className={`w-full rounded-2xl bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:ring-4 transition-all ${
+                    className={`w-full rounded-2xl bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:ring-4 transition-[border-color,box-shadow] duration-150 ${
                       pwForm.confirm.length === 0
                         ? 'border border-slate-300 focus:border-blue-600 focus:ring-blue-100'
                         : pwMatches
@@ -545,7 +584,7 @@ const App: React.FC = () => {
               <button
                 type="submit"
                 disabled={!canSubmitPasswordChange}
-                className={`w-full py-3.5 mt-2 rounded-ios font-semibold flex items-center justify-center gap-2 transition-all ${
+                className={`w-full py-3.5 mt-2 rounded-ios font-semibold flex items-center justify-center gap-2 transition-colors duration-150 ${
                   canSubmitPasswordChange
                     ? 'ios-btn-primary'
                     : 'bg-slate-200 text-slate-500 cursor-not-allowed'
@@ -579,7 +618,7 @@ const App: React.FC = () => {
       {/* Mobile Backdrop */}
       {isSidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black/60 backdrop-blur-md z-40 md:hidden animate-in fade-in"
+          className="fixed inset-0 bg-black/50 z-40 md:hidden animate-in fade-in"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -611,9 +650,11 @@ const App: React.FC = () => {
           }}
         />
         
-        <main className="flex-1 overflow-y-auto print:overflow-visible p-4 md:p-6 lg:p-8 no-scrollbar">
-            <div className="max-w-7xl mx-auto view-enter" key={effectiveView}>
-              {renderView()}
+        <main ref={mainRef} className="flex-1 overflow-y-auto print:overflow-visible p-4 md:p-6 lg:p-8 no-scrollbar">
+            <div className="max-w-7xl mx-auto app-view" key={effectiveView}>
+              {effectiveView === ViewType.DASHBOARD && currentUser && currentUser.role !== 'Senior'
+                ? renderDashboard()
+                : renderView()}
             </div>
         </main>
       </div>
@@ -631,7 +672,7 @@ const App: React.FC = () => {
 
       {/* Global Report Generation Overlay */}
       {isGeneratingReport && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm modal-backdrop-in">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/45 modal-backdrop-in">
           <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center gap-4 modal-panel-in">
             <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center">
               <Clock className="w-8 h-8 text-blue-900 animate-spin" />

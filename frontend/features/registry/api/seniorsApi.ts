@@ -5,9 +5,11 @@ export const seniorsAPI = {
   clearCache: () => clearCache(),
 
   getBarangays: async () => {
-    const response = await api.get('/seniors/barangays');
-    const data = response.data?.data ?? response.data ?? [];
-    return Array.isArray(data) ? data : [];
+    return withCache('seniors-barangays', async () => {
+      const response = await api.get('/seniors/barangays');
+      const data = response.data?.data ?? response.data ?? [];
+      return Array.isArray(data) ? data : [];
+    });
   },
 
   getAll: async (params?: any) => {
@@ -172,9 +174,11 @@ export const seniorsAPI = {
     return response.data;
   },
 
-  getBirthdays: async () => {
-    const response = await api.get('/seniors/birthdays');
-    return response.data;
+  getBirthdays: async (options?: { fresh?: boolean }) => {
+    return withCache('seniors-birthdays', async () => {
+      const response = await api.get('/seniors/birthdays');
+      return response.data;
+    }, { forceRefresh: Boolean(options?.fresh) });
   },
 
   getHistory: async (id: number | string) => {

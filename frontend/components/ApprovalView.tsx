@@ -227,7 +227,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 stagger-sequence">
       {/* Page Controls */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 w-full">
         {/* Search Bar */}
@@ -238,7 +238,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
           <input 
             type="text" 
             placeholder="Search by name, ID, or type..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-all font-medium shadow-sm"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-colors font-medium shadow-sm"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -247,7 +247,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
         <div className="flex items-center gap-3 shrink-0">
           {/* Pending Count Badge */}
           <div className="hidden sm:flex items-center gap-2 px-4 py-2.5 bg-amber-50 border border-amber-100 rounded-xl">
-            <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+            <div className="w-2 h-2 rounded-full bg-amber-500" />
             <span className="text-[12px] font-bold text-amber-700">
               {pagination.total} Pending
             </span>
@@ -257,7 +257,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
           {setView && (
             <button
               onClick={() => setView(ViewType.ADD_MEMBER)}
-              className="px-5 py-2.5 bg-systemBlue text-white font-semibold rounded-xl hover:bg-blue-600 transition-all shadow-md shadow-blue-500/15 flex items-center justify-center gap-2 text-[13px] active:scale-[0.97] whitespace-nowrap"
+              className="px-5 py-2.5 bg-systemBlue text-white font-semibold rounded-xl hover:bg-blue-600 transition-colors shadow-md shadow-blue-500/15 flex items-center justify-center gap-2 text-[13px] active:scale-[0.97] whitespace-nowrap"
             >
               <UserPlus size={16} strokeWidth={2.5} /> 
               <span>New Registration</span>
@@ -274,7 +274,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
           </div>
         </div>
       }>
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden transition-all duration-300 ease-out">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden transition-colors duration-200 ease-out">
         <div className="overflow-x-auto overflow-y-clip">
           {!loading && filteredRequests.length > 0 ? (
             <table className="w-full text-left">
@@ -409,7 +409,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
                 type="button"
                 onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                 disabled={pagination.currentPage <= 1}
-                className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+                className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -423,7 +423,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
                   <button
                     key={pageNum}
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`w-8 h-8 rounded-lg text-[12px] font-bold transition-all flex items-center justify-center ${
+                    className={`w-8 h-8 rounded-lg text-[12px] font-bold transition-[background-color,border-color,color,box-shadow] duration-150 flex items-center justify-center ${
                       pagination.currentPage === pageNum
                         ? 'bg-systemBlue text-white shadow-sm shadow-blue-500/20'
                         : 'border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue'
@@ -438,7 +438,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
                 type="button"
                 onClick={() => setCurrentPage(prev => Math.min(pagination.lastPage, prev + 1))}
                 disabled={pagination.currentPage >= pagination.lastPage}
-                className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+                className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
               >
                 <ChevronRight size={16} />
               </button>
@@ -451,7 +451,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
 
       {/* Detail Modal */}
       {selectedRequest && createPortal(
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm modal-backdrop-in">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 modal-backdrop-in">
           <div className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl shadow-slate-900/10 overflow-hidden modal-panel-in max-h-[90vh] flex flex-col">
             
             {/* Modal Header */}
@@ -548,7 +548,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {selectedRequest.details.documents.map((doc, idx) => (
-                      <div key={idx} className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-200 hover:shadow-sm transition-all group">
+                      <div key={idx} className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-200 hover:shadow-sm transition-[background-color,border-color] duration-200 group">
                         <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
                           doc.type === 'pdf' ? 'bg-rose-50 border-rose-100 text-rose-500' : 'bg-blue-50 border-blue-100 text-blue-500'
                         }`}>
@@ -659,7 +659,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
               name="confirmApprovalOscaId"
               type="text"
               placeholder="Enter OSCA ID"
-              className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-200 focus:ring-4 focus:ring-emerald-50 focus:border-emerald-500 transition-all font-bold text-emerald-900 text-lg tracking-wider"
+              className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-200 focus:ring-4 focus:ring-emerald-50 focus:border-emerald-500 transition-[border-color,box-shadow] duration-150 font-bold text-emerald-900 text-lg tracking-wider"
               value={approvalOscaId}
               onChange={e => setApprovalOscaId(e.target.value)}
             />

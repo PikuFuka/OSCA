@@ -141,7 +141,7 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
   });
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 stagger-sequence">
       {!embedded && (
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-10">
           <div>
@@ -157,7 +157,7 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
               <input 
                 type="text" 
                 placeholder="Search archive..."
-                className="w-full pl-14 pr-6 py-4 bg-white/80 backdrop-blur-md border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-4 focus:ring-systemBlue/10 transition-all font-semibold shadow-sm"
+                className="w-full pl-14 pr-6 py-4 bg-white/80 border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-4 focus:ring-systemBlue/10 transition-[border-color,background-color,box-shadow] duration-200 font-semibold shadow-sm"
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
               />
@@ -175,16 +175,16 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
       }>
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
         <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 bg-slate-200/50 p-1.5 rounded-xl backdrop-blur-sm border border-slate-200">
+          <div className="flex items-center gap-2 bg-slate-200/50 p-1.5 rounded-xl border border-slate-200">
               <button 
                 onClick={() => { setActiveTab('deleted'); setPage(1); }}
-              className={`px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-300 ${activeTab === 'deleted' ? 'bg-white text-systemBlue shadow-lg shadow-slate-200' : 'text-slate-500 hover:text-slate-700'}`}
+              className={`px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-[background-color,color] duration-200 ease-out ${activeTab === 'deleted' ? 'bg-white text-systemBlue shadow-lg shadow-slate-200' : 'text-slate-500 hover:text-slate-700'}`}
             >
               Deleted
             </button>
               <button 
                 onClick={() => { setActiveTab('deceased'); setPage(1); }}
-              className={`px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-300 ${activeTab === 'deceased' ? 'bg-white text-systemBlue shadow-lg shadow-slate-200' : 'text-slate-500 hover:text-slate-700'}`}
+              className={`px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-[background-color,color] duration-200 ease-out ${activeTab === 'deceased' ? 'bg-white text-systemBlue shadow-lg shadow-slate-200' : 'text-slate-500 hover:text-slate-700'}`}
             >
               Deceased
             </button>
@@ -203,7 +203,7 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
                   <TableHeadCell className="px-8 py-5" align="right">Actions</TableHeadCell>
                 </tr>
               </thead>
-              <tbody className="stagger-sequence">
+              <tbody key={activeTab} className="stagger-sequence">
                 {filteredData.length > 0 ? filteredData.slice((page - 1) * archivePerPage, page * archivePerPage).map((senior) => (
                   <tr key={senior.id} className="group hover:bg-slate-50/60 transition-colors">
                     <td className="px-8 py-4">

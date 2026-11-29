@@ -161,99 +161,95 @@ const UserReview: React.FC<UserReviewProps> = ({ currentUser }) => {
         <div className="flex flex-col items-center">
             <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">Digital Identification Card</h3>
             <div 
-              className="id-card-preview bg-white rounded-xl shadow-2xl relative overflow-hidden flex flex-col shrink-0 print:shadow-none cursor-pointer ring-4 ring-slate-100 select-none"
+              className="id-card-flip-shell id-card-preview bg-transparent rounded-xl relative overflow-hidden flex flex-col shrink-0 print:shadow-none cursor-pointer ring-4 ring-slate-100 select-none"
               onClick={() => setIsIdFlipped(!isIdFlipped)}
             >
                 {/* Hint Label */}
-                <div className="absolute top-3 right-3 z-30 bg-black/60 text-white px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest pointer-events-none backdrop-blur-sm flex items-center gap-1">
+                <div className="absolute top-3 right-3 z-30 bg-black/75 text-white px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest pointer-events-none flex items-center gap-1">
                   <RotateCw size={10} /> {isIdFlipped ? 'Show Front' : 'Show Back'}
                 </div>
-                
-                {!isIdFlipped ? (
-                  <>
-                    {/* FRONT LAYOUT USING IMAGE TEMPLATE */}
-                    <div className="absolute inset-0 bg-[url('img/FRONT.jpg')] bg-cover bg-no-repeat bg-center z-10">
-                      {/* Photo Area inside the circular watermark box */}
-                      <div className="absolute [left:13px] [top:139px] [width:125px] [height:127px] overflow-hidden flex items-center justify-center">
-                        {memberData.idPhoto ? (
-                          <ProfilePhoto
-                            src={memberData.idPhoto}
-                            name={memberData.name}
-                            fallback={
-                              <div className="w-full h-full flex flex-col items-center justify-center p-2 opacity-10 bg-slate-200">
-                                <User size={48} />
-                              </div>
-                            }
-                          />
-                        ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center p-2 opacity-10 bg-slate-200">
-                            <User size={48} />
-                          </div>
-                        )}
-                      </div>
 
-                      {/* Values positioned using saved configuration */}
-                      <div className="absolute inset-0 z-20 pointer-events-none">
-                        
-                        <StaticLabel 
-                          text={memberData.name} 
-                          config={idConfig.name} 
-                          className="font-black text-slate-900 uppercase"
+                <div className="id-card-flip-stage" style={{ transform: `rotateY(${isIdFlipped ? 180 : 0}deg)` }}>
+                  {/* FRONT LAYOUT USING IMAGE TEMPLATE */}
+                  <div className="id-card-face id-card-face-front absolute inset-0 bg-[url('img/FRONT.jpg')] bg-cover bg-no-repeat bg-center">
+                    {/* Photo Area inside the circular watermark box */}
+                    <div className="absolute [left:13px] [top:139px] [width:125px] [height:127px] overflow-hidden flex items-center justify-center">
+                      {memberData.idPhoto ? (
+                        <ProfilePhoto
+                          src={memberData.idPhoto}
+                          name={memberData.name}
+                          fallback={
+                            <div className="w-full h-full flex flex-col items-center justify-center p-2 opacity-10 bg-slate-200">
+                              <User size={48} />
+                            </div>
+                          }
                         />
-                        
-                        <StaticLabel 
-                          text={`Brgy. ${memberData.barangay}`} 
-                          config={idConfig.barangay} 
-                          className="font-black text-slate-900 uppercase"
-                        />
-                        
-                        <StaticLabel 
-                          text="Pagsanjan, Laguna" 
-                          config={idConfig.city} 
-                          className="font-black text-slate-900 uppercase"
-                        />
-                        
-                        <StaticLabel 
-                          text={String(memberData.age)} 
-                          config={idConfig.age} 
-                          className="font-black text-slate-900"
-                        />
-                        
-                        <StaticLabel 
-                          text={new Date(details.dob).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}
-                          config={idConfig.dob} 
-                          className="font-black text-slate-900"
-                        />
-                        
-                        <StaticLabel 
-                          text={memberData.sex || memberData.gender} 
-                          config={idConfig.gender} 
-                          className="font-black text-slate-900 uppercase"
-                        />
-                        
-                        <StaticLabel 
-                          text={new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' })}
-                          config={idConfig.dateIssued} 
-                          className="font-black text-slate-900"
-                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-2 opacity-10 bg-slate-200">
+                          <User size={48} />
+                        </div>
+                      )}
+                    </div>
 
-                        <StaticLabel 
-                          text={memberData.id} 
-                          config={idConfig.id} 
-                          className="font-black text-rose-600 tracking-tighter"
-                        />
-                      </div>
+                    {/* Values positioned using saved configuration */}
+                    <div className="absolute inset-0 z-20 pointer-events-none">
+                      
+                      <StaticLabel 
+                        text={memberData.name} 
+                        config={idConfig.name} 
+                        className="font-black text-slate-900 uppercase"
+                      />
+                      
+                      <StaticLabel 
+                        text={`Brgy. ${memberData.barangay}`} 
+                        config={idConfig.barangay} 
+                        className="font-black text-slate-900 uppercase"
+                      />
+                      
+                      <StaticLabel 
+                        text="Pagsanjan, Laguna" 
+                        config={idConfig.city} 
+                        className="font-black text-slate-900 uppercase"
+                      />
+                      
+                      <StaticLabel 
+                        text={String(memberData.age)} 
+                        config={idConfig.age} 
+                        className="font-black text-slate-900"
+                      />
+                      
+                      <StaticLabel 
+                        text={new Date(details.dob).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}
+                        config={idConfig.dob} 
+                        className="font-black text-slate-900"
+                      />
+                      
+                      <StaticLabel 
+                        text={memberData.sex || memberData.gender} 
+                        config={idConfig.gender} 
+                        className="font-black text-slate-900 uppercase"
+                      />
+                      
+                      <StaticLabel 
+                        text={new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' })}
+                        config={idConfig.dateIssued} 
+                        className="font-black text-slate-900"
+                      />
+
+                      <StaticLabel 
+                        text={memberData.id} 
+                        config={idConfig.id} 
+                        className="font-black text-rose-600 tracking-tighter"
+                      />
                     </div>
-                  </>
-                ) : (
-                  <>
-                    {/* BACK LAYOUT USING IMAGE TEMPLATE - BLANK */}
-                    <div className="absolute inset-0 bg-[url('img/BACK.jpg')] bg-cover bg-no-repeat bg-center z-10">
-                    </div>
-                  </>
-                )}
+                  </div>
+
+                  {/* BACK LAYOUT USING IMAGE TEMPLATE - BLANK */}
+                  <div className="id-card-face id-card-face-back absolute inset-0 bg-[url('img/BACK.jpg')] bg-cover bg-no-repeat bg-center">
+                  </div>
+                </div>
             </div>
-            <p className="text-sm font-bold text-slate-400 mt-4 animate-pulse flex items-center gap-2">
+            <p className="text-sm font-bold text-slate-400 mt-4 flex items-center gap-2">
                <RotateCw size={16} /> Tap card to flip view
             </p>
         </div>
@@ -262,7 +258,7 @@ const UserReview: React.FC<UserReviewProps> = ({ currentUser }) => {
       <div className="flex justify-center mb-8">
         <button 
            onClick={() => setShowDetails(!showDetails)}
-            className="bg-systemBlue text-white hover:bg-blue-800 transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 shadow-md hover:shadow-lg rounded-xl px-8 py-4 rounded-2xl font-bold flex items-center gap-3 shadow-xl hover:scale-105 active:scale-95 border-2 border-systemBlue"
+            className="bg-systemBlue text-white hover:bg-blue-800 transition-[transform,background-color,box-shadow] duration-200 outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 px-8 py-4 rounded-2xl font-bold flex items-center gap-3 shadow-xl hover:scale-105 active:scale-95 border-2 border-systemBlue"
         >
            {showDetails ? <EyeOff size={20} /> : <Eye size={20} />}
            {showDetails ? 'Hide Personal Record' : 'View Personal Record'}
@@ -270,7 +266,7 @@ const UserReview: React.FC<UserReviewProps> = ({ currentUser }) => {
       </div>
 
       {showDetails && (
-        <div className="flex flex-col gap-6 animate-in slide-in-from-bottom-4 fade-in duration-500">
+        <div className="flex flex-col gap-6 animate-in slide-in-from-bottom-4 fade-in duration-300">
           {/* Profile Header */}
           <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm flex flex-col md:flex-row items-center gap-8">
             <div className="w-32 h-32 rounded-[2rem] bg-slate-100 text-slate-400 flex items-center justify-center text-4xl font-black shrink-0 border-4 border-white shadow-lg shadow-slate-200 overflow-hidden">
@@ -350,7 +346,7 @@ const UserReview: React.FC<UserReviewProps> = ({ currentUser }) => {
                     };
                     const docLabel = labelMap[doc.type] || doc.type || 'Document';
                     return (
-                      <div key={doc.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-200 hover:shadow-md transition-all group">
+                      <div key={doc.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-200 hover:shadow-md transition-[background-color,border-color] duration-200 group">
                         <div className={`p-2 rounded-lg border shrink-0 flex items-center justify-center ${
                           isPdf ? 'bg-rose-50 border-rose-100 text-rose-500' : 'bg-blue-50 border-blue-100 text-blue-500'
                         }`}>

@@ -4,7 +4,7 @@ import { FileText, Lock, Eye, EyeOff, CheckCircle, AlertCircle, HeartPulse, Uplo
 const FileUploadField = ({ label, id, accept, value, onChange }: any) => (
   <div className="relative group">
     <label htmlFor={id} className="block w-full cursor-pointer">
-      <div className={`h-24 rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center p-4 text-center
+      <div className={`h-24 rounded-2xl border-2 border-dashed transition-[border-color,background-color] duration-200 flex flex-col items-center justify-center p-4 text-center
         ${value ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50 hover:border-blue-300 hover:bg-blue-50'}`}>
         {value ? (
            <FileLucide className="text-emerald-500 mb-1" size={24} />
@@ -96,34 +96,34 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({
        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">RRN No. (Optional)</label>
-          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700 outline-none"
+          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,box-shadow] duration-150 font-bold text-slate-700 outline-none"
             value={formData.rrn} onChange={e => setFormData({...formData, rrn: filterNumbersAndHyphen(e.target.value)})} />
         </div>
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">National ID (Optional)</label>
-          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700 outline-none"
+          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,box-shadow] duration-150 font-bold text-slate-700 outline-none"
             value={formData.nationalId} onChange={e => setFormData({...formData, nationalId: filterNumbersAndHyphen(e.target.value)})} />
         </div>
       </div>
       <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">Mother's Maiden Name</label>
-          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700 outline-none"
+          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,box-shadow] duration-150 font-bold text-slate-700 outline-none"
             value={formData.mothersMaidenName} onChange={e => setFormData({...formData, mothersMaidenName: filterLettersAndHyphen(e.target.value)})} />
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4">
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">Community Tax Number</label>
-          <input type="text" placeholder="e.g. 12345678" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700 outline-none"
+          <input type="text" placeholder="e.g. 12345678" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,box-shadow] duration-150 font-bold text-slate-700 outline-none"
             value={formData.communityTaxNumber} onChange={e => setFormData({...formData, communityTaxNumber: filterNumbersAndHyphen(e.target.value)})} />
         </div>
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">Issued On</label>
-          <input type="date" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700 outline-none"
+          <input type="date" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,box-shadow] duration-150 font-bold text-slate-700 outline-none"
             value={formData.issuedOn} onChange={e => setFormData({...formData, issuedOn: e.target.value})} />
         </div>
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">Issued At</label>
-          <input type="text" placeholder="e.g. Pagsanjan, Laguna" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700 outline-none"
+          <input type="text" placeholder="e.g. Pagsanjan, Laguna" className="w-full px-6 py-4 rounded-2xl bg-white border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,box-shadow] duration-150 font-bold text-slate-700 outline-none"
             value={formData.issuedAt} onChange={e => setFormData({...formData, issuedAt: filterLettersAndLocation(e.target.value)})} />
         </div>
       </div>
@@ -142,7 +142,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({
                 <input 
                   type={showPassword ? "text" : "password"} 
                   placeholder="Min 8 chars, 1 number, 1 special" 
-                  className={`w-full px-6 py-4 pr-14 rounded-2xl bg-white border transition-all font-bold text-slate-700 outline-none ${passwordHasMin && passwordHasNumber && passwordHasSpecial ? 'border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900' : 'border-rose-300 focus:ring-4 focus:ring-rose-50 focus:border-rose-500'}`}
+                  className={`w-full px-6 py-4 pr-14 rounded-2xl bg-white border transition-[border-color,box-shadow] duration-150 font-bold text-slate-700 outline-none ${passwordHasMin && passwordHasNumber && passwordHasSpecial ? 'border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900' : 'border-rose-300 focus:ring-4 focus:ring-rose-50 focus:border-rose-500'}`}
                   value={formData.password} 
                   onChange={e => setFormData({...formData, password: e.target.value})} 
                 />
@@ -165,7 +165,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({
                 <input 
                   type={showConfirmPassword ? "text" : "password"} 
                   placeholder="Re-enter password" 
-                  className={`w-full px-6 py-4 pr-14 rounded-2xl bg-white border transition-all font-bold text-slate-700 outline-none
+                  className={`w-full px-6 py-4 pr-14 rounded-2xl bg-white border transition-[border-color,box-shadow] duration-150 font-bold text-slate-700 outline-none
                     ${formData.confirmPassword && formData.password !== formData.confirmPassword 
                       ? 'border-rose-300 focus:ring-4 focus:ring-rose-50 focus:border-rose-500' 
                       : formData.confirmPassword && formData.password === formData.confirmPassword

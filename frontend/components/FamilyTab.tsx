@@ -35,12 +35,12 @@ const FamilyTab: React.FC<FamilyTabProps> = ({ formData, setFormData, tempMember
              <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div className="md:col-span-4 space-y-2">
                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1">Full Name</label>
-                   <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-all placeholder:text-slate-300"
+                   <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-slate-300"
                       placeholder="Juan Dela Cruz" value={tempMember.name} onChange={e => setTempMember({...tempMember, name: e.target.value})} />
                 </div>
                 <div className="md:col-span-3 space-y-2">
                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1">Relationship</label>
-                   <select className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-all cursor-pointer"
+                   <select className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-[border-color,box-shadow] duration-150 cursor-pointer"
                       value={tempMember.relationship} onChange={e => setTempMember({...tempMember, relationship: e.target.value})} >
                       <option value="">Select...</option>
                       <option value="Spouse">Spouse</option>
@@ -53,12 +53,12 @@ const FamilyTab: React.FC<FamilyTabProps> = ({ formData, setFormData, tempMember
                 </div>
                 <div className="md:col-span-2 space-y-2">
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1">Age</label>
-                    <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-all placeholder:text-slate-300"
+                    <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-slate-300"
                       placeholder="0" type="number" value={tempMember.age} onChange={e => setTempMember({...tempMember, age: e.target.value})} />
                 </div>
                 <div className="md:col-span-3 space-y-2">
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1">Civil Status</label>
-                    <select className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-all cursor-pointer"
+                    <select className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-[border-color,box-shadow] duration-150 cursor-pointer"
                       value={tempMember.civilStatus} onChange={e => setTempMember({...tempMember, civilStatus: e.target.value})} >
                       <option value="">Select...</option>
                       <option value="Single">Single</option>
@@ -69,16 +69,16 @@ const FamilyTab: React.FC<FamilyTabProps> = ({ formData, setFormData, tempMember
                 </div>
                 <div className="md:col-span-4 space-y-2">
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1">Occupation</label>
-                    <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-all placeholder:text-slate-300"
+                    <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-slate-300"
                       placeholder="Work / Job" value={tempMember.occupation} onChange={e => setTempMember({...tempMember, occupation: e.target.value})} />
                 </div>
                 <div className="md:col-span-4 space-y-2">
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1">Monthly Income</label>
-                    <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-all placeholder:text-slate-300"
+                    <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-slate-300"
                       placeholder="Amount" value={tempMember.income} onChange={e => setTempMember({...tempMember, income: e.target.value})} />
                 </div>
                 <div className="md:col-span-4 flex items-end">
-                   <button type="button" onClick={addFamilyMember} className="w-full bg-systemBlue hover:bg-blue-800 text-white font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-100 mb-[1px]">
+                   <button type="button" onClick={addFamilyMember} className="w-full bg-systemBlue hover:bg-blue-800 text-white font-bold py-3.5 rounded-xl transition-[transform,background-color,box-shadow] duration-150 flex items-center justify-center gap-2 shadow-lg shadow-blue-100 mb-[1px]">
                       <Plus size={18} /> Add to Roster
                    </button>
                 </div>
@@ -91,7 +91,7 @@ const FamilyTab: React.FC<FamilyTabProps> = ({ formData, setFormData, tempMember
           {formData.familyMembers && formData.familyMembers.length > 0 ? (
             <div className="grid grid-cols-1 gap-3">
               {formData.familyMembers.map((member: FamilyMember, idx: number) => (
-                <div key={idx} className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:border-blue-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group">
+                <div key={idx} className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:border-blue-100 transition-colors duration-150 flex flex-col md:flex-row md:items-center justify-between gap-4 group">
                    <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center font-black text-lg border border-blue-100">{member.name.charAt(0)}</div>
                       <div>
@@ -103,7 +103,7 @@ const FamilyTab: React.FC<FamilyTabProps> = ({ formData, setFormData, tempMember
                       </div>
                    </div>
                    <div className="flex items-center gap-6 md:ml-auto border-t md:border-t-0 border-slate-50 pt-3 md:pt-0">
-                      <button onClick={() => removeFamilyMember(idx)} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 rounded-xl transition-all ml-auto md:ml-0 shadow-sm"><Trash2 size={18} /></button>
+                      <button onClick={() => removeFamilyMember(idx)} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 rounded-xl transition-[color,border-color] duration-150 ml-auto md:ml-0 shadow-sm"><Trash2 size={18} /></button>
                    </div>
                 </div>
               ))}

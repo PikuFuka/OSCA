@@ -165,7 +165,7 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
 
   return (
     <TransitionWrapper isLoading={viewLoading} skeleton={<BatchPrintViewSkeleton />} animateContent={false}>
-    <div className="space-y-6">
+    <div className="space-y-6 stagger-sequence">
       {/* Search + Actions */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8 print:hidden">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
@@ -174,7 +174,7 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
             <input
               type="text"
               placeholder="Search senior by name or OSCA ID..."
-              className="w-full pl-11 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all text-sm font-semibold text-slate-900 placeholder:text-slate-400"
+              className="w-full pl-11 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-[border-color,background-color,box-shadow] duration-200 text-sm font-semibold text-slate-900 placeholder:text-slate-400"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
             />
@@ -188,7 +188,7 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
               <button
                 type="button"
                 onClick={clearAllSelected}
-                className="w-full sm:w-auto py-3 px-4 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs hover:bg-rose-100 hover:text-rose-700 transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 border border-rose-200/60 shadow-sm"
+                className="w-full sm:w-auto py-3 px-4 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs hover:bg-rose-100 hover:text-rose-700 transition-[transform,background-color,color] duration-200 active:scale-[0.98] flex items-center justify-center gap-1.5 border border-rose-200/60 shadow-sm"
               >
                 <Trash2 size={15} />
                 Clear All Selected
@@ -197,7 +197,7 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
             <button
               onClick={handleBatchPrint}
               disabled={selectedSeniors.length === 0}
-              className="w-full sm:w-auto py-3 px-6 rounded-xl bg-systemBlue text-white font-bold text-sm hover:bg-blue-800 transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 shadow-md hover:shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
+              className="w-full sm:w-auto py-3 px-6 rounded-xl bg-systemBlue text-white font-bold text-sm hover:bg-blue-800 transition-[transform,background-color] duration-150 active:scale-[0.98] outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 shadow-md hover:shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
             >
               <Printer size={16} />
               Print Batch
@@ -223,7 +223,7 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
             </div>
             <div className="flex flex-wrap gap-2">
               {selectedSeniors.map((s, idx) => (
-                <div key={s.id} className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 shadow-sm rounded-lg px-2.5 py-1.5 break-all group">
+                <div key={s.id} className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 shadow-sm rounded-lg px-2.5 py-1.5 break-all group animate-in fade-in zoom-in-95 duration-200">
                   <span className="w-5 h-5 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] font-black shrink-0">{idx + 1}</span>
                   <span className="text-xs font-bold text-slate-700">{s.name}</span>
                   <button onClick={() => removeSenior(s.id)} className="text-slate-400 hover:text-rose-500 hover:bg-rose-50 p-0.5 rounded transition-colors ml-1" title="Remove"><X size={14} /></button>
@@ -238,13 +238,13 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
           <TransitionWrapper isLoading={searching} skeleton={<BatchPrintSkeleton />}>
           {!searching && (
             searchResults.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 stagger-sequence">
               {searchResults.map(senior => {
                 const isSelected = selectedSeniors.some(s => s.id === senior.id);
                 const isMaxedOut = selectedSeniors.length >= MAX_CARDS && !isSelected;
 
                 return (
-                  <div key={senior.id} className={`rounded-xl border p-5 transition-all ${isSelected ? 'bg-blue-50/50 border-blue-200 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}`}>
+                  <div key={senior.id} className={`rounded-xl border p-5 transition-[background-color,border-color] duration-150 ${isSelected ? 'bg-blue-50/50 border-blue-200 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}`}>
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
                         <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">OSCA ID</p>
@@ -258,7 +258,7 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
                           if (isSelected) removeSenior(senior.id);
                           else addSenior(senior);
                         }}
-                        className={`shrink-0 px-3.5 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${isSelected ? 'bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100' : 'bg-systemBlue text-white hover:bg-blue-800 shadow-sm hover:shadow-md'}`}
+                        className={`shrink-0 px-3.5 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 transition-[transform,background-color,color,border-color] duration-150 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${isSelected ? 'bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100' : 'bg-systemBlue text-white hover:bg-blue-800 shadow-sm hover:shadow-md'}`}
                       >
                         {isSelected ? <CheckCircle2 size={14} /> : <Plus size={14} />}
                         {isSelected ? 'Added' : 'Add'}

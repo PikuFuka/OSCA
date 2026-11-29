@@ -12,24 +12,58 @@ interface BackupViewProps {
     initialSection?: 'backup' | 'archive';
 }
 
+const BackupClock: React.FC = React.memo(() => {
+  const [currentTime, setCurrentTime] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center py-6 select-none">
+      <div className="text-center">
+        <div className="flex items-baseline justify-center gap-2">
+          <h4 className="text-5xl font-black text-slate-900 tracking-tighter">
+            {currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).split(' ')[0]}
+          </h4>
+          <div className="flex flex-col items-start text-left">
+            <span className="text-blue-600 font-black text-xl leading-none">
+              {currentTime.getSeconds().toString().padStart(2, '0')}
+            </span>
+            <span className="text-slate-400 font-black text-[10px] uppercase leading-none mt-1">
+              {currentTime.getHours() >= 12 ? 'PM' : 'AM'}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-center gap-3">
+          <div className="h-px w-6 bg-gradient-to-r from-transparent to-slate-200" />
+          <div className="flex items-center gap-2 text-slate-500">
+            <Calendar size={12} className="text-slate-300" />
+            <span className="text-[10px] font-black uppercase tracking-widest">
+              {currentTime.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            </span>
+          </div>
+          <div className="h-px w-6 bg-gradient-to-l from-transparent to-slate-200" />
+        </div>
+      </div>
+    </div>
+  );
+});
+
 const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backup' }) => {
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [confirmImport, setConfirmImport] = useState(false);
   const [isRefreshRequired, setIsRefreshRequired] = useState(false);
-  const [currentTime, setCurrentTime] = useState(new Date());
   const [activeSection, setActiveSection] = useState<'backup' | 'archive'>(initialSection);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setActiveSection(initialSection);
   }, [initialSection]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const handleExport = async () => {
     setIsExporting(true);
@@ -84,7 +118,7 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6 stagger-sequence">
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between">
         <div>
@@ -94,13 +128,13 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
         <div className="flex items-center gap-2 rounded-2xl bg-slate-100 p-1">
           <button
             onClick={() => setActiveSection('backup')}
-            className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${activeSection === 'backup' ? 'bg-white text-blue-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-[background-color,color,box-shadow] duration-200 ${activeSection === 'backup' ? 'bg-white text-blue-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
           >
             Backup Tools
           </button>
           <button
             onClick={() => setActiveSection('archive')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${activeSection === 'archive' ? 'bg-white text-blue-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-[background-color,color,box-shadow] duration-200 ${activeSection === 'archive' ? 'bg-white text-blue-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
           >
             <ArchiveIcon size={16} /> Archive Records
           </button>
@@ -108,17 +142,17 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
       </div>
 
       {activeSection === 'archive' ? (
-        <>
+        <div key="archive" className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="rounded-[2rem] border border-amber-100 bg-amber-50/80 p-5">
             <p className="text-[10px] font-black uppercase tracking-widest text-amber-700">Restricted Area</p>
             <p className="mt-1 text-sm font-medium text-amber-900">Restore and deceased-status correction tools are kept under Backup to lessen mistakes.</p>
           </div>
           <ArchiveView notify={notify} embedded={true} />
-        </>
+        </div>
       ) : (
-        <>
+        <div key="backup" className="space-y-6 stagger-sequence">
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 stagger-sequence">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Export Card */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8 flex flex-col">
           <div className="flex items-center gap-4 mb-6">
@@ -134,39 +168,12 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
             Downloads a full snapshot of all senior records, accounts, requests, and system logs as a <span className="font-bold text-slate-700">.sql</span> file.
           </p>
 
-          <div className="flex-1 flex flex-col items-center justify-center py-6 select-none">
-            <div className="text-center">
-              <div className="flex items-baseline justify-center gap-2">
-                <h4 className="text-5xl font-black text-slate-900 tracking-tighter">
-                  {currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).split(' ')[0]}
-                </h4>
-                <div className="flex flex-col items-start text-left">
-                  <span className="text-blue-600 font-black text-xl leading-none">
-                    {currentTime.getSeconds().toString().padStart(2, '0')}
-                  </span>
-                  <span className="text-slate-400 font-black text-[10px] uppercase leading-none mt-1">
-                    {currentTime.getHours() >= 12 ? 'PM' : 'AM'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center justify-center gap-3">
-                <div className="h-px w-6 bg-gradient-to-r from-transparent to-slate-200" />
-                <div className="flex items-center gap-2 text-slate-500">
-                  <Calendar size={12} className="text-slate-300" />
-                  <span className="text-[10px] font-black uppercase tracking-widest">
-                    {currentTime.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                  </span>
-                </div>
-                <div className="h-px w-6 bg-gradient-to-l from-transparent to-slate-200" />
-              </div>
-            </div>
-          </div>
+          <BackupClock />
 
           <button
             onClick={handleExport}
             disabled={isExporting}
-            className={`w-full py-4 rounded-2xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-3 transition-all shadow-lg ${
+            className={`w-full py-4 rounded-2xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-3 transition-colors shadow-lg ${
               isExporting ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-systemBlue text-white hover:bg-blue-700 shadow-blue-100'
             }`}
           >
@@ -190,7 +197,7 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
             Upload a previously exported <span className="font-bold text-slate-700">.sql</span> file to overwrite the current database and restore it to a previous state.
           </p>
           <div
-            className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all mb-4 ${
+            className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-colors mb-4 ${
               selectedFile ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 hover:border-blue-300 hover:bg-blue-50/20'
             }`}
             onClick={() => fileInputRef.current?.click()}
@@ -215,7 +222,7 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
           <button
             onClick={() => selectedFile && setConfirmImport(true)}
             disabled={!selectedFile || isImporting}
-            className={`w-full py-4 rounded-2xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-3 transition-all shadow-lg ${
+            className={`w-full py-4 rounded-2xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-3 transition-colors shadow-lg ${
               !selectedFile || isImporting ? 'bg-slate-100 text-slate-300 cursor-not-allowed' : 'bg-amber-500 text-white hover:bg-amber-600 shadow-amber-100'
             }`}
           >
@@ -238,7 +245,7 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
         <p className="text-xs text-slate-500 font-bold">All backup operations are logged in the Activity History for audit purposes.</p>
       </div>
 
-        </>
+        </div>
       )}
 
       <ConfirmModal
@@ -254,7 +261,7 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
 
       {/* Database Restoration Success - Forced Refresh Modal */}
       {isRefreshRequired && createPortal(
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md modal-backdrop-in">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/60 modal-backdrop-in">
           <div className="bg-white rounded-[2.5rem] w-full max-w-[30rem] shadow-2xl overflow-hidden modal-panel-in border-4 border-emerald-100 flex flex-col items-center">
             <div className="p-10 text-center w-full">
                <div className="w-24 h-24 bg-emerald-50 rounded-[2rem] flex items-center justify-center mx-auto mb-8 border-2 border-emerald-100 shadow-inner">
@@ -269,7 +276,7 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
                <div className="flex flex-col gap-3">
                  <button 
                   onClick={() => window.location.reload()}
-                  className="w-full py-5 bg-systemBlue text-white rounded-2xl font-black text-lg shadow-xl shadow-blue-100 hover:bg-blue-800 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3"
+                  className="w-full py-5 bg-systemBlue text-white rounded-2xl font-black text-lg shadow-xl shadow-blue-100 hover:bg-blue-800 hover:scale-[1.02] active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200 flex items-center justify-center gap-3"
                  >
                     <RefreshCw size={22} className="animate-spin" />
                     Refresh & Sync System

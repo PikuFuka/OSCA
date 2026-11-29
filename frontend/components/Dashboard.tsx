@@ -1,9 +1,9 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useImperativeHandle } from 'react';
 import TransitionWrapper from './TransitionWrapper';
 import Skeleton from './Skeleton';
 import { DashboardSkeleton } from './skeletons';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
-import { useCountUp } from '../utils/useCountUp';
+import { KPICard } from './KPICard';
 import { 
   BarChart, 
   Bar, 
@@ -27,18 +27,43 @@ import {
 import { ViewType } from '../types';
 import { seniorsAPI, requestsAPI } from '../services/api';
 import { useBarangays } from '../hooks/useBarangays';
+import { useCountUp } from '../utils/useCountUp';
 import { TableAvatar } from './Table';
 
 // Recharts' ResponsiveContainer starts at -1x-1 until ResizeObserver reports
 // the real size, which logs a noisy "width(-1) and height(-1)" warning on
-// first paint. Seed a positive 1x1 box so the measurement pass stays silent.
+// first paint. Seed a positive 1x1 box and debounce resizes during sidebar toggles.
 const ChartContainer: React.FC<React.ComponentProps<typeof ResponsiveContainer>> = (props) => (
-  <ResponsiveContainer initialDimension={{ width: 1, height: 1 }} {...props} />
+  <ResponsiveContainer initialDimension={{ width: 1, height: 1 }} debounce={260} {...props} />
 );
+
+// Coordinated motion config tuned for steady 60fps rendering across SVG charts.
+const CHART_EASE = 'cubic-bezier(0.22,1,0.36,1)' as unknown as 'ease-out';
+const CHART_DURATION = 680;
+
+const CHART_PALETTE = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'] as const;
+const VELOCITY_MARGIN = { top: 10, right: 12, left: -16, bottom: 0 };
+const PEAK_AGES_MARGIN = { top: 0, right: 10, left: 0, bottom: 0 };
+const AGE_BRACKETS_MARGIN = { top: 0, right: 0, left: -18, bottom: 0 };
+const MORTALITY_MARGIN = { top: 10, right: 12, left: -16, bottom: 0 };
+const AXIS_TICK = { fill: '#64748b', fontSize: 11 };
+const AXIS_TICK_SM = { fill: '#64748b', fontSize: 10 };
+const AXIS_TICK_BOLD_SM = { fill: '#64748b', fontSize: 10, fontWeight: 600 };
+const TOOLTIP_LINE_CURSOR = { stroke: '#94a3b8', strokeWidth: 1, strokeDasharray: '4 4' };
+const TOOLTIP_BAR_CURSOR = { fill: '#f8fafc' };
+const AVG_REF_LABEL = { position: 'insideTopLeft' as const, value: 'AVG', fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' };
+const VELOCITY_ACTIVE_DOT = { r: 5, fill: '#007aff', stroke: '#ffffff', strokeWidth: 2.5 };
+const MORTALITY_DOT = { r: 3, fill: '#ffffff', stroke: '#f43f5e', strokeWidth: 2 };
+const MORTALITY_ACTIVE_DOT = { r: 5, fill: '#f43f5e', stroke: '#ffffff', strokeWidth: 2.5 };
 
 interface DashboardProps {
   setView?: (view: ViewType) => void;
   onCardNavigate?: (view: ViewType, reportSection?: 'masterlist' | 'centenarians' | 'deceased' | 'newly-registered') => void;
+}
+
+export interface DashboardHandle {
+  /** Revalidate in the background without swapping in the skeleton. */
+  refresh: () => void;
 }
 
 const formatNumber = (num: number) => num.toLocaleString();
@@ -67,85 +92,43 @@ const getCelebrantColor = (name: string, index: number) => {
 
 const SimpleTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
+    const firstPayload = payload[0]?.payload;
+    const isVelocity = payload[0]?.dataKey === 'total' && firstPayload?.male !== undefined && firstPayload?.female !== undefined;
     return (
-      <div className="bg-white border border-slate-200 p-3 shadow-sm text-sm">
-        <p className="font-semibold text-slate-700 mb-1">{label}</p>
+      <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-md text-xs">
+        <p className="font-bold text-slate-800 mb-1.5">{label}</p>
         {payload.map((entry: any, index: number) => (
           <div key={index} className="flex items-center justify-between gap-4">
-            <span className="text-slate-500">{entry.name}</span>
-            <span className="font-bold text-slate-900 tabular-nums">{formatNumber(entry.value)}</span>
+            <span className="inline-flex items-center gap-1.5 text-slate-500 font-medium">
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: entry.color || entry.stroke || '#007aff' }} />
+              {entry.name}
+            </span>
+            <span className="font-bold text-slate-900 tabular-nums">{formatNumber(Number(entry.value) || 0)}</span>
           </div>
         ))}
+        {isVelocity && (
+          <div className="mt-1.5 pt-1.5 border-t border-slate-100 flex items-center justify-between gap-4 text-[11px] text-slate-500 tabular-nums">
+            <span>Female: <strong className="text-rose-600">{formatNumber(firstPayload.female || 0)}</strong></span>
+            <span>Male: <strong className="text-blue-600">{formatNumber(firstPayload.male || 0)}</strong></span>
+          </div>
+        )}
       </div>
     );
   }
   return null;
 };
 
-// Enterprise KPI Card Component
-const KPICard = ({ 
-  title, 
-  value,
-  rawValue, 
-  icon: Icon, 
-  data, 
-  dataKey,
-  statusLabel,
-  onClick,
-  iconClass = "text-systemBlue",
-  chartColor = "#007aff"
-}: any) => {
-  const animatedValue = useCountUp(rawValue || 0, 900);
-  const displayValue = rawValue !== undefined ? new Intl.NumberFormat().format(animatedValue) : value;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="bg-white border border-slate-200 p-5 flex flex-col gap-4 text-left hover:border-systemBlue/50 hover:bg-slate-50/50 transition-colors w-full cursor-pointer relative overflow-hidden min-w-0"
-      style={{ minWidth: 0 }}
-    >
-      <div className="flex justify-between items-start w-full relative z-10">
-        <div>
-           <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider mb-1">{title}</p>
-           <h3 className="text-3xl font-bold text-slate-900 tabular-nums leading-none">{displayValue}</h3>
-        </div>
-        <div className={`p-2 rounded-lg bg-slate-50 ${iconClass}`}>
-           <Icon size={24} strokeWidth={2.5} />
-        </div>
-      </div>
-      
-      <div className="w-full h-10 mt-2 relative z-10 min-w-0" style={{ minWidth: 0 }}>
-        {data && dataKey && (
-          <ChartContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-            <LineChart data={data}>
-              <Line
-                type="monotone"
-                dataKey={dataKey}
-                stroke={chartColor}
-                strokeWidth={2}
-                dot={false}
-                isAnimationActive={true}
-                animationDuration={900}
-                animationEasing="ease-out"
-              />
-            </LineChart>
-          </ChartContainer>
-        )}
-      </div>
+const AnimatedCount: React.FC<{ value: number }> = React.memo(({ value }) => {
+  const animated = useCountUp(value || 0, 680);
+  return <>{formatNumber(animated)}</>;
+});
 
-      <div className="flex items-center justify-end w-full pt-4 border-t border-slate-100 mt-2">
-         <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">{statusLabel}</span>
-      </div>
-    </button>
-  );
-};
-
-
-const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
+const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, onCardNavigate }, ref) => {
   const [selectedBarangay, setSelectedBarangay] = useState('All Barangays');
   const [selectedYear, setSelectedYear] = useState('All Years');
   const barangays = useBarangays();
   const [stats, setStats] = useState<any>(null);
+  const [pendingOverride, setPendingOverride] = useState<number | null>(null);
   const [birthdaysData, setBirthdaysData] = useState<{ count: number; date: string; seniors: any[] } | null>(null);
   const [birthdaysLoading, setBirthdaysLoading] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -163,13 +146,16 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
     return yearList;
   }, []);
 
-  const fetchStats = async () => {
+  const loadStats = async (silent = false) => {
     // Generation guard: rapid refreshes / filter changes must not let a
     // stale flight overwrite fresh data or clear a newer skeleton.
     const fetchId = ++fetchIdRef.current;
     setError(null);
-    setLoading(true);
-    setBirthdaysLoading(true);
+    if (!silent) {
+      setLoading(true);
+      setBirthdaysLoading(true);
+      setPendingOverride(null);
+    }
 
     // Statistics are the primary view. Show their cards and charts as soon as
     // this request completes instead of waiting for pending/birthday requests.
@@ -187,12 +173,13 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
         setLoading(false);
       });
 
-    // Pending applications and birthdays are independent secondary widgets.
+    // Keep pending count isolated in its own state so resolving it later
+    // never clones `stats` or restarts active chart animations mid-flight.
     requestsAPI.getPending(1, 15, { fresh: true })
       .then((pendingData) => {
         if (fetchId !== fetchIdRef.current) return;
         const accuratePendingCount = pendingData.total ?? pendingData.data?.length ?? 0;
-        setStats((current: any) => current ? { ...current, pending: accuratePendingCount } : current);
+        setPendingOverride(accuratePendingCount);
       })
       .catch(() => {
         // The main statistics response remains usable; pending is retried from
@@ -212,16 +199,32 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
       });
   };
 
+  // Filter changes and the retry action keep the original skeleton behavior.
+  const fetchStats = () => {
+    void loadStats(false);
+  };
+
   useEffect(() => {
     fetchStats();
   }, [selectedBarangay, selectedYear]);
 
+  // App calls this after the crossfade finishes so returning to a kept-alive
+  // dashboard revalidates without replacing visible content with a skeleton.
+  useImperativeHandle(ref, () => ({
+    refresh: () => {
+      void loadStats(Boolean(stats));
+    },
+  }));
+
   useEffect(() => {
     setGenderBarsReady(false);
-    if (!stats) return;
+  }, [selectedBarangay, selectedYear]);
+
+  useEffect(() => {
+    if (!stats || genderBarsReady) return;
     const frame = window.requestAnimationFrame(() => setGenderBarsReady(true));
     return () => window.cancelAnimationFrame(frame);
-  }, [stats, selectedBarangay, selectedYear]);
+  }, [stats, genderBarsReady]);
 
   const celebrants = useMemo(() => {
     if (!birthdaysData?.seniors) return [];
@@ -231,6 +234,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
 
   const data = useMemo(() => {
     if (!stats) return null;
+    const fallbackCentenarians = stats.centenarians || 0;
     return {
       // "Active Registry" counts living/active member seniors only (excludes
       // deceased, deleted/archived, and pending/non-active records). Admin/staff
@@ -244,7 +248,9 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
         total: (Number(item.male) || 0) + (Number(item.female) || 0),
         male: Number(item.male) || 0,
         female: Number(item.female) || 0,
-        deceased: Number(item.deceased) || 0
+        deceased: Number(item.deceased) || 0,
+        pending: Number(item.pending) || 0,
+        centenarians: item.centenarians !== undefined ? Number(item.centenarians) || 0 : fallbackCentenarians,
       })) : [],
       ageRanges: Array.isArray(stats.ageRanges) ? stats.ageRanges : [],
       genders: Array.isArray(stats.genders) ? stats.genders : [],
@@ -256,22 +262,76 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
 
   const insights = useMemo(() => {
     if (!data) return null;
-    const avgReg = data.monthlyStats.length > 0 
-      ? Math.round(data.monthlyStats.reduce((a: number, b: any) => a + b.total, 0) / data.monthlyStats.length) 
-      : 0;
+    const totalRegistrations = data.monthlyStats.reduce((sum: number, m: any) => sum + m.total, 0);
+    const currentYearStr = String(new Date().getFullYear());
+    const denominator =
+      selectedYear === currentYearStr
+        ? Math.max(1, new Date().getMonth() + 1)
+        : Math.max(1, data.monthlyStats.length);
+    const avgReg = totalRegistrations > 0 ? Math.round(totalRegistrations / denominator) : 0;
 
-    let peakMonth = { name: '', total: 0 };
-    data.monthlyStats.forEach((m: any) => { if (m.total > peakMonth.total) peakMonth = m; });
-    
-    return { avgReg, peakMonth };
-  }, [data]);
+    let peakMonth: { name: string; total: number } | null = null;
+    data.monthlyStats.forEach((m: any) => {
+      if (m.total > (peakMonth?.total ?? 0)) {
+        peakMonth = { name: m.name, total: m.total };
+      }
+    });
+
+    return { totalRegistrations, avgReg, peakMonth };
+  }, [data, selectedYear]);
 
   const peakAges = useMemo(() => {
     if (!data) return [];
     return [...(data.topAges || [])]
-      .sort((a: any, b: any) => (b.count || 0) - (a.count || 0))
+      .sort((a: any, b: any) => ((b.count || 0) - (a.count || 0)) || ((a.age || 0) - (b.age || 0)))
       .slice(0, 10);
   }, [data]);
+
+  const hasAgeBracketData = useMemo(
+    () => Boolean(data?.ageRanges?.some((b: any) => (b.count || 0) > 0)),
+    [data]
+  );
+
+  const hasMortalityData = useMemo(
+    () => Boolean(data && (data.totalDeceased > 0 || data.monthlyStats.some((m: any) => m.deceased > 0))),
+    [data]
+  );
+
+  // Gender totals drive both the counting numbers and the animated bars.
+  const genderTotals = useMemo(() => {
+    let male = 0;
+    let female = 0;
+    (data?.genders || []).forEach((entry: any) => {
+      const value = Number(entry.value) || 0;
+      const label = String(entry.name || '').trim().toLowerCase();
+      if (label === 'male' || label === 'm') male += value;
+      else if (label === 'female' || label === 'f') female += value;
+    });
+    const total = male + female || 1;
+    return {
+      male,
+      female,
+      malePct: (male / total) * 100,
+      femalePct: (female / total) * 100,
+    };
+  }, [data]);
+
+  const navigateMasterlist = useMemo(
+    () => () => onCardNavigate?.(ViewType.FINAL_REPORT, 'masterlist'),
+    [onCardNavigate]
+  );
+  const navigateApproval = useMemo(
+    () => () => onCardNavigate?.(ViewType.APPROVAL),
+    [onCardNavigate]
+  );
+  const navigateCentenarians = useMemo(
+    () => () => onCardNavigate?.(ViewType.FINAL_REPORT, 'centenarians'),
+    [onCardNavigate]
+  );
+  const navigateDeceased = useMemo(
+    () => () => onCardNavigate?.(ViewType.FINAL_REPORT, 'deceased'),
+    [onCardNavigate]
+  );
 
   if (error && !stats) {
     return (
@@ -290,7 +350,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
   return (
     <TransitionWrapper isLoading={isDataLoading} skeleton={<DashboardSkeleton />} animateContent={false}>
       {!isDataLoading && (
-        <div className="space-y-6 pb-16 bg-[#f8fafc] min-h-screen stagger-sequence min-w-0 w-full" style={{ minWidth: 0 }}>
+        <div className="space-y-6 pb-16 bg-[#f8fafc] min-h-screen stagger-fade min-w-0 w-full" style={{ minWidth: 0 }}>
       
       {/* Utility / Control Bar */}
       <div className="flex items-center justify-end gap-3 mb-2">
@@ -319,17 +379,17 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
           statusLabel="Updated Just Now"
           data={data.monthlyStats}
           dataKey="total"
-          onClick={() => onCardNavigate?.(ViewType.FINAL_REPORT, 'masterlist')}
+          onClick={navigateMasterlist}
         />
         <KPICard 
           title="Pending Verification" 
-          value={formatNumber(data.pendingApps)}
-          rawValue={data.pendingApps} 
+          value={formatNumber(pendingOverride ?? data.pendingApps)}
+          rawValue={pendingOverride ?? data.pendingApps} 
           icon={ClipboardList}
           statusLabel="Requires Action"
-          data={data.monthlyStats.slice().reverse()}
-          dataKey="total"
-          onClick={() => onCardNavigate?.(ViewType.APPROVAL)}
+          data={data.monthlyStats}
+          dataKey="pending"
+          onClick={navigateApproval}
           iconClass="text-amber-500"
           chartColor="#f59e0b"
         />
@@ -337,25 +397,23 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
           title="Centenarians" 
           value={formatNumber(data.centenarians)} 
           rawValue={data.centenarians}
-          data={data.monthlyStats.map((month: any) => ({
-            ...month,
-            centenarians: data.centenarians
-          }))}
+          data={data.monthlyStats}
           dataKey="centenarians"
           icon={Award}
           statusLabel="Verified DB"
-          onClick={() => onCardNavigate?.(ViewType.FINAL_REPORT, 'centenarians')}
+          onClick={navigateCentenarians}
           iconClass="text-purple-500"
           chartColor="#a855f7"
         />
         <KPICard 
           title="Mortality Index" 
-          value={formatNumber(data.totalDeceased)} 
+          value={formatNumber(data.totalDeceased)}
+          rawValue={data.totalDeceased}
           icon={UserX}
           statusLabel="Synchronized"
           data={data.monthlyStats}
           dataKey="deceased"
-          onClick={() => onCardNavigate?.(ViewType.FINAL_REPORT, 'deceased')}
+          onClick={navigateDeceased}
           iconClass="text-rose-500"
           chartColor="#f43f5e"
         />
@@ -365,35 +423,74 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         
         {/* Registration Trends (Dominant) */}
-        <div className="xl:col-span-8 bg-white border border-slate-200 p-6 flex flex-col h-[400px]">
+        <div
+          className="xl:col-span-8 bg-white border border-slate-200 p-6 flex flex-col h-[400px]"
+          style={{ contain: 'layout paint style' }}
+        >
           <div className="flex justify-between items-start mb-6">
             <div>
               <h3 className="text-base font-bold text-slate-900">Registration Velocity</h3>
               <p className="text-xs text-slate-500 mt-1">
-                Peak registration identified in {insights?.peakMonth?.name} with {insights?.peakMonth?.total} new records.
+                {insights?.peakMonth
+                  ? `Peak registration in ${insights.peakMonth.name} with ${formatNumber(insights.peakMonth.total)} new ${insights.peakMonth.total === 1 ? 'record' : 'records'} · Avg ${formatNumber(insights.avgReg)}/mo.`
+                  : 'No registrations recorded for the selected period.'}
               </p>
             </div>
             <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1.5"><div className="w-3 h-[2px] bg-systemBlue"></div><span className="text-[10px] font-semibold text-slate-600 uppercase">Total Registrations</span></div>
+              <div className="flex items-center gap-1.5"><div className="w-3 h-[2px] rounded-full bg-systemBlue"></div><span className="text-[10px] font-semibold text-slate-600 uppercase">Total Registrations</span></div>
             </div>
           </div>
           
           <div className="flex-1 w-full min-h-0 min-w-0" style={{ minWidth: 0, minHeight: 0, width: '100%', height: '100%' }}>
-            <ChartContainer key={`velocity-${selectedBarangay}-${selectedYear}`} className="chart-reveal" width="100%" height="100%" minWidth={0} minHeight={0}>
-              <AreaChart data={data.monthlyStats} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 11}} dy={10} />
-                <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 11}} />
-                <RechartsTooltip content={<SimpleTooltip />} cursor={{ stroke: '#cbd5e1' }} />
-                <ReferenceLine y={insights?.avgReg} stroke="#94a3b8" strokeDasharray="3 3" label={{ position: 'insideTopLeft', value: 'AVG', fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }} />
-                <Area type="monotone" dataKey="total" name="Registrations" stroke="#007aff" strokeWidth={2} fill="#007aff" fillOpacity={0.05} activeDot={{ r: 4, fill: '#007aff', stroke: '#fff', strokeWidth: 2 }} isAnimationActive={true} animationBegin={120} animationDuration={1250} animationEasing="ease-out" />
-              </AreaChart>
-            </ChartContainer>
+            {(insights?.totalRegistrations ?? 0) === 0 ? (
+              <div className="h-full w-full flex flex-col items-center justify-center bg-slate-50 border border-slate-100 text-slate-400">
+                <Users size={24} className="mb-2" />
+                <span className="text-xs font-semibold">No registration activity yet</span>
+              </div>
+            ) : (
+              <ChartContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                <AreaChart data={data.monthlyStats} margin={VELOCITY_MARGIN}>
+                  <defs>
+                    <linearGradient id="registrationVelocityGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#007aff" stopOpacity={0.22} />
+                      <stop offset="100%" stopColor="#007aff" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={AXIS_TICK} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={AXIS_TICK} allowDecimals={false} />
+                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_LINE_CURSOR} animationDuration={100} animationEasing="ease-out" />
+                  {(insights?.avgReg ?? 0) > 0 && (
+                    <ReferenceLine y={insights?.avgReg} stroke="#94a3b8" strokeDasharray="4 4" strokeWidth={1.25} label={AVG_REF_LABEL} />
+                  )}
+                  <Area
+                    type="monotone"
+                    dataKey="total"
+                    name="Registrations"
+                    stroke="#007aff"
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="url(#registrationVelocityGradient)"
+                    fillOpacity={1}
+                    dot={false}
+                    activeDot={VELOCITY_ACTIVE_DOT}
+                    isAnimationActive={true}
+                    animationBegin={0}
+                    animationDuration={CHART_DURATION}
+                    animationEasing={CHART_EASE}
+                  />
+                </AreaChart>
+              </ChartContainer>
+            )}
           </div>
         </div>
 
         {/* Peak Ages (Supporting) */}
-        <div className="xl:col-span-4 bg-white border border-slate-200 p-6 flex flex-col h-[400px]">
+        <div
+          className="xl:col-span-4 bg-white border border-slate-200 p-6 flex flex-col h-[400px]"
+          style={{ contain: 'layout paint style' }}
+        >
           <h3 className="text-base font-bold text-slate-900">Peak Ages</h3>
           <p className="text-xs text-slate-500 mt-1 mb-6">Most common ages in the registry.</p>
 
@@ -404,15 +501,15 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
                 <span className="text-xs font-semibold">No age data yet</span>
               </div>
             ) : (
-              <ChartContainer key={`peak-ages-${selectedBarangay}-${selectedYear}`} className="chart-reveal" width="100%" height="100%" minWidth={0} minHeight={0}>
-                <BarChart data={peakAges} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                  <XAxis type="number" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 10}} />
-                  <YAxis type="category" dataKey="age" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 10, fontWeight: 600}} width={30} />
-                  <RechartsTooltip content={<SimpleTooltip />} cursor={{fill: '#f8fafc'}} />
-                  <Bar dataKey="count" name="Members" barSize={14} radius={[0, 4, 4, 0]} isAnimationActive={true} animationBegin={220} animationDuration={1050} animationEasing="ease-out">
+              <ChartContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                <BarChart data={peakAges} layout="vertical" margin={PEAK_AGES_MARGIN}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                  <XAxis type="number" axisLine={false} tickLine={false} tick={AXIS_TICK_SM} allowDecimals={false} />
+                  <YAxis type="category" dataKey="age" axisLine={false} tickLine={false} tick={AXIS_TICK_BOLD_SM} width={30} />
+                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_BAR_CURSOR} animationDuration={100} animationEasing="ease-out" />
+                  <Bar dataKey="count" name="Members" barSize={14} radius={[0, 4, 4, 0]} isAnimationActive={true} animationBegin={50} animationDuration={CHART_DURATION} animationEasing={CHART_EASE}>
                     {peakAges.map((entry: any, index: number) => (
-                      <Cell key={`peak-${entry.age}`} fill={['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'][index % 5]} />
+                      <Cell key={`peak-${entry.age}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -426,106 +523,113 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         
         {/* Gender Breakdown (Dense) */}
-        <div className="xl:col-span-3 bg-white border border-slate-200 p-6 flex flex-col h-[320px]">
+        <div
+          className="xl:col-span-3 bg-white border border-slate-200 p-6 flex flex-col h-[320px]"
+          style={{ contain: 'layout paint style' }}
+        >
           <h3 className="text-base font-bold text-slate-900">Gender Distribution</h3>
           <p className="text-xs text-slate-500 mt-1 mb-6">Absolute count and relative share.</p>
           
           <div className="flex-1 flex flex-col justify-center">
-             {(() => {
-                let m = 0, f = 0;
-                (data.genders || []).forEach((g:any) => { if(g.name === 'Male') m = g.value; else f = g.value; });
-                const t = m + f || 1;
-                const mPct = (m / t) * 100;
-                const fPct = (f / t) * 100;
-                return (
-                  <div className="w-full flex flex-col gap-5">
-                     <div className="flex flex-col">
-                       <div className="flex justify-between items-end mb-1">
-                         <span className="text-xs font-semibold text-rose-500 uppercase">Female</span>
-                         <span className="text-xl font-bold text-slate-900 tabular-nums">{formatNumber(f)}</span>
-                       </div>
-                       <div className="w-full h-2 bg-slate-100 rounded-none">
-                         <div
-                           key={`female-${selectedBarangay}-${selectedYear}-${fPct}`}
-                           style={{ width: genderBarsReady ? `${fPct}%` : '0%' }}
-                           className="h-full bg-rose-500 dashboard-gender-bar"
-                         ></div>
-                       </div>
-                       <span className="text-[10px] text-slate-400 font-semibold mt-1 text-right">{fPct.toFixed(1)}%</span>
-                     </div>
-                     
-                     <div className="flex flex-col mt-2">
-                       <div className="flex justify-between items-end mb-1">
-                         <span className="text-xs font-semibold text-systemBlue uppercase">Male</span>
-                         <span className="text-xl font-bold text-slate-900 tabular-nums">{formatNumber(m)}</span>
-                       </div>
-                       <div className="w-full h-2 bg-slate-100 rounded-none">
-                         <div
-                           key={`male-${selectedBarangay}-${selectedYear}-${mPct}`}
-                           style={{ width: genderBarsReady ? `${mPct}%` : '0%' }}
-                           className="h-full bg-systemBlue dashboard-gender-bar"
-                         ></div>
-                       </div>
-                       <span className="text-[10px] text-slate-400 font-semibold mt-1 text-right">{mPct.toFixed(1)}%</span>
-                     </div>
+             <div className="w-full flex flex-col gap-5">
+                <div className="flex flex-col">
+                  <div className="flex justify-between items-end mb-1">
+                    <span className="text-xs font-semibold text-rose-500 uppercase">Female</span>
+                    <span className="text-xl font-bold text-slate-900 tabular-nums"><AnimatedCount value={genderTotals.female} /></span>
                   </div>
-                );
-             })()}
+                  <div className="w-full h-2 bg-slate-100 rounded-none overflow-hidden">
+                    <div
+                      style={{ transform: `scaleX(${genderBarsReady ? genderTotals.femalePct / 100 : 0})` }}
+                      className="h-full w-full bg-rose-500 dashboard-gender-bar"
+                    ></div>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-semibold mt-1 text-right">{genderTotals.femalePct.toFixed(1)}%</span>
+                </div>
+                
+                <div className="flex flex-col mt-2">
+                  <div className="flex justify-between items-end mb-1">
+                    <span className="text-xs font-semibold text-systemBlue uppercase">Male</span>
+                    <span className="text-xl font-bold text-slate-900 tabular-nums"><AnimatedCount value={genderTotals.male} /></span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-100 rounded-none overflow-hidden">
+                    <div
+                      style={{ transform: `scaleX(${genderBarsReady ? genderTotals.malePct / 100 : 0})` }}
+                      className="h-full w-full bg-systemBlue dashboard-gender-bar"
+                    ></div>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-semibold mt-1 text-right">{genderTotals.malePct.toFixed(1)}%</span>
+                </div>
+             </div>
           </div>
         </div>
 
         {/* Age Distribution */}
-        <div className="xl:col-span-5 bg-white border border-slate-200 p-6 flex flex-col h-[320px]">
+        <div
+          className="xl:col-span-5 bg-white border border-slate-200 p-6 flex flex-col h-[320px]"
+          style={{ contain: 'layout paint style' }}
+        >
           <h3 className="text-base font-bold text-slate-900">Demographic Age Brackets</h3>
           <p className="text-xs text-slate-500 mt-1 mb-6">Population sorted by age groups.</p>
           
           <div className="flex-1 w-full min-h-0 min-w-0" style={{ minWidth: 0, minHeight: 0, width: '100%', height: '100%' }}>
-            <ChartContainer key={`age-ranges-${selectedBarangay}-${selectedYear}`} className="chart-reveal" width="100%" height="100%" minWidth={0} minHeight={0}>
-              <BarChart data={data.ageRanges} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="range" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 10, fontWeight: 600}} dy={10} />
-                <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 10}} />
-                <RechartsTooltip content={<SimpleTooltip />} cursor={{fill: '#f8fafc'}} />
-                <Bar dataKey="count" name="Population" fill="#007aff" barSize={24} isAnimationActive={true} animationBegin={320} animationDuration={1050} animationEasing="ease-out">
-                  {data.ageRanges.map((entry: any, index: number) => (
-                    <Cell key={`cell-${index}`} fill={['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'][index % 5]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ChartContainer>
+            {!hasAgeBracketData ? (
+              <div className="h-full w-full flex flex-col items-center justify-center bg-slate-50 border border-slate-100 text-slate-400">
+                <Users size={24} className="mb-2" />
+                <span className="text-xs font-semibold">No age bracket data yet</span>
+              </div>
+            ) : (
+              <ChartContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                <BarChart data={data.ageRanges} margin={AGE_BRACKETS_MARGIN}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="range" axisLine={false} tickLine={false} tick={AXIS_TICK_BOLD_SM} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={AXIS_TICK_SM} allowDecimals={false} />
+                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_BAR_CURSOR} animationDuration={100} animationEasing="ease-out" />
+                  <Bar dataKey="count" name="Population" fill="#007aff" barSize={24} radius={[4, 4, 0, 0]} isAnimationActive={true} animationBegin={90} animationDuration={CHART_DURATION} animationEasing={CHART_EASE}>
+                    {data.ageRanges.map((entry: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ChartContainer>
+            )}
           </div>
         </div>
 
         {/* Mortality Analytics */}
-        <div className="xl:col-span-4 bg-white border border-slate-200 p-6 flex flex-col h-[320px] min-w-0" style={{ minWidth: 0 }}>
+        <div
+          className="xl:col-span-4 bg-white border border-slate-200 p-6 flex flex-col h-[320px] min-w-0"
+          style={{ minWidth: 0, contain: 'layout paint style' }}
+        >
           <h3 className="text-base font-bold text-slate-900">Mortality Variance</h3>
           <p className="text-xs text-slate-500 mt-1 mb-6">Historical mortality tracking.</p>
           
           <div className="flex-1 w-full min-h-0 min-w-0" style={{ minWidth: 0, minHeight: 0, width: '100%', height: '100%' }}>
-            {data.totalDeceased === 0 ? (
+            {!hasMortalityData ? (
                <div className="h-full w-full flex flex-col items-center justify-center bg-slate-50 border border-slate-100 text-slate-400">
                   <CheckCircle2 size={24} className="mb-2" />
                   <span className="text-xs font-semibold">Zero Variance</span>
                </div>
             ) : (
-              <ChartContainer key={`mortality-${selectedBarangay}-${selectedYear}`} className="chart-reveal" width="100%" height="100%" minWidth={0} minHeight={0}>
-                <LineChart data={data.monthlyStats} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 10}} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 10}} />
-                  <RechartsTooltip content={<SimpleTooltip />} />
+              <ChartContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                <LineChart data={data.monthlyStats} margin={MORTALITY_MARGIN}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={AXIS_TICK_SM} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={AXIS_TICK_SM} allowDecimals={false} />
+                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_LINE_CURSOR} animationDuration={100} animationEasing="ease-out" />
                   <Line 
-                    type="step" 
+                    type="monotone" 
                     dataKey="deceased" 
                     name="Deceased"
                     stroke="#f43f5e" 
-                    strokeWidth={2} 
-                    dot={{ r: 2, fill: '#f43f5e', strokeWidth: 0 }}
-                    activeDot={{ r: 4, fill: '#f43f5e' }}
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    dot={MORTALITY_DOT}
+                    activeDot={MORTALITY_ACTIVE_DOT}
                     isAnimationActive={true}
-                    animationBegin={420}
-                    animationDuration={1100}
-                    animationEasing="ease-out"
+                    animationBegin={130}
+                    animationDuration={CHART_DURATION}
+                    animationEasing={CHART_EASE}
                   />
                 </LineChart>
               </ChartContainer>
@@ -536,7 +640,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
       </div>
 
       {/* Full Width Grid Bottom */}
-      <div className="grid grid-cols-1">
+      <div className="grid grid-cols-1" style={{ contain: 'layout style' }}>
         <div className="bg-white rounded-[24px] border border-slate-200/70 shadow-sm overflow-hidden">
           <div className="px-6 sm:px-8 py-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -564,33 +668,41 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
                 <p className="text-xs text-slate-400 mt-1">Records will appear here once registrations are approved.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 stagger-sequence">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 stagger-fade">
                 {(data.allBarangayStats || []).map((brgy: any, idx: number) => {
                   const intensity = Math.max(0, Math.min(1, brgy.intensity || 0));
                   const tier = intensity > 0.66 ? 'high' : intensity > 0.32 ? 'mid' : 'low';
+                  const tierLabel = tier === 'high' ? 'Dense' : tier === 'mid' ? 'Mid' : 'Sparse';
+                  const isFiltered = selectedBarangay === brgy.name;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={brgy.name}
-                      className={`group relative rounded-2xl border p-4 flex flex-col justify-between min-h-[116px] overflow-hidden transition-all hover:shadow-md hover:-translate-y-0.5 hover:border-slate-300 ${
+                      onClick={() => setSelectedBarangay(isFiltered ? 'All Barangays' : brgy.name)}
+                      aria-pressed={isFiltered}
+                      title={isFiltered ? `Clear ${brgy.name} filter` : `Filter dashboard by ${brgy.name}`}
+                      className={`group relative rounded-2xl border p-4 flex flex-col justify-between text-left min-h-[116px] overflow-hidden transition-[transform,border-color] duration-200 hover:shadow-md hover:-translate-y-0.5 cursor-pointer ${
+                        isFiltered ? 'ring-2 ring-offset-2 ring-systemBlue ' : ''
+                      }${
                         tier === 'high'
                           ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
                           : tier === 'mid'
                           ? 'bg-[#3B82F6] border-[#3B82F6] text-white'
-                          : 'bg-white border-slate-200 text-slate-900'
+                          : 'bg-white border-slate-200 text-slate-900 hover:border-slate-300'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2 w-full">
                         <span className={`inline-flex items-center rounded-md border px-1.5 py-1 text-[10px] font-black tracking-widest leading-none ${
                           tier === 'low' ? 'bg-slate-100 border-slate-200 text-slate-500' : 'bg-white/15 border-white/20 text-white'
                         }`}>
                           #{idx + 1}
                         </span>
                         <span className={`text-[10px] font-bold px-1.5 py-1 rounded-md ${tier === 'low' ? 'bg-slate-50 text-slate-400 border border-slate-200' : 'bg-white/10 text-white/80 border border-white/15'}`}>
-                          {brgy.count > 500 ? 'Dense' : brgy.count > 200 ? 'Mid' : 'Sparse'}
+                          {tierLabel}
                         </span>
                       </div>
 
-                      <div className="mt-3">
+                      <div className="mt-3 w-full">
                         <p className={`text-[11px] font-extrabold leading-tight line-clamp-2 uppercase tracking-wide ${tier === 'low' ? 'text-slate-600' : 'text-white/90'}`}>
                           {brgy.name}
                         </p>
@@ -602,13 +714,13 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
                         </p>
                       </div>
 
-                      <div className={`absolute bottom-0 left-0 right-0 h-1 ${tier === 'low' ? 'bg-slate-100' : 'bg-white/15'}`}>
+                      <div className={`absolute bottom-0 left-0 right-0 h-1 overflow-hidden ${tier === 'low' ? 'bg-slate-100' : 'bg-white/15'}`}>
                         <div
-                          className={`h-full transition-all duration-700 ${tier === 'high' ? 'bg-white' : tier === 'mid' ? 'bg-white/85' : 'bg-blue-500'}`}
-                          style={{ width: `${Math.max(8, intensity * 100)}%` }}
+                          className={`h-full w-full origin-left transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${tier === 'high' ? 'bg-white' : tier === 'mid' ? 'bg-white/85' : 'bg-blue-500'}`}
+                          style={{ transform: `scaleX(${genderBarsReady ? Math.max(0.08, intensity) : 0})` }}
                         />
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -624,7 +736,10 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
       </div>
 
       {/* Birthday Celebrants Collection (Lowest, below Geographic Heatmap) */}
-      <div className="grid grid-cols-1">
+      <div
+        className="grid grid-cols-1"
+        style={{ contain: 'layout style' }}
+      >
         <div className="bg-white rounded-[24px] border border-slate-200/70 shadow-sm overflow-hidden">
           <div className="px-6 sm:px-8 py-6 border-b border-slate-100 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -674,7 +789,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
                   return (
                     <div
                       key={senior.id || senior.oscaId || idx}
-                      className="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 shadow-xs hover:border-slate-300 hover:shadow-sm transition-all min-w-0"
+                      className="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 shadow-xs hover:border-slate-300 hover:-translate-y-0.5 hover:shadow-md transition-[transform,border-color] duration-200 ease-out min-w-0"
                     >
                       <div className="flex items-center gap-3.5 min-w-0 flex-1">
                         {senior.idPhoto || senior.profilePhotoPath ? (
@@ -744,6 +859,8 @@ const Dashboard: React.FC<DashboardProps> = ({ setView, onCardNavigate }) => {
       )}
     </TransitionWrapper>
   );
-};
+});
+
+Dashboard.displayName = 'Dashboard';
 
 export default Dashboard;

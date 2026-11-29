@@ -117,7 +117,7 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
           <p className="text-slate-500 font-medium text-sm mb-4">{fetchError}</p>
           <button
             onClick={fetchMemberData}
-            className="bg-systemBlue text-white hover:bg-blue-800 transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 shadow-md hover:shadow-lg rounded-xl px-6 py-3"
+            className="bg-systemBlue text-white hover:bg-blue-800 transition-[transform,background-color,box-shadow] duration-200 active:scale-[0.98] outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 shadow-md hover:shadow-lg rounded-xl px-6 py-3"
           >
             Try Again
           </button>
@@ -148,19 +148,19 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
         <div className="space-y-8 pb-12 stagger-sequence">
       {/* Welcome Section */}
       <div className="bg-gradient-to-r from-systemBlue to-blue-600 rounded-[2.5rem] p-8 md:p-12 text-white shadow-xl shadow-blue-900/10 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-amber-500/10 rounded-full blur-2xl -ml-10 -mb-10"></div>
+        <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full opacity-60 -mr-16 -mt-16"></div>
+        <div className="absolute bottom-0 left-0 w-48 h-48 bg-amber-500/10 rounded-full opacity-60 -ml-10 -mb-10"></div>
         
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
             <div className="flex items-center gap-2 mb-2 text-blue-200 font-bold uppercase tracking-widest text-xs">
-              <span className={`w-2 h-2 rounded-full animate-pulse ${status === 'Active' ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
+              <span className={`w-2 h-2 rounded-full ${status === 'Active' ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
               {status === 'Active' ? 'Verified Member' : 'Application Pending'}
             </div>
             <h1 className="text-3xl md:text-5xl font-black tracking-tight mb-2">Hello, {currentUser.name.split(' ')[0]}!</h1>
             <p className="text-blue-100 text-lg max-w-xl leading-relaxed">Welcome to your OSCA online portal.</p>
           </div>
-          <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 text-center min-w-[120px]">
+          <div className="bg-white/10 p-4 rounded-2xl border border-white/20 text-center min-w-[120px]">
              <p className="text-xs font-bold text-blue-200 uppercase mb-1">OSCA ID</p>
              <p className="text-2xl font-black text-white tracking-widest">{currentUser.id}</p>
           </div>
@@ -178,10 +178,13 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
                 {/* Progress Stepper */}
                 <div className="relative flex items-center justify-between mb-8 px-4">
                     {/* Background Line */}
-                    <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-slate-100 z-0"></div>
-                    {/* Active Line */}
-                    <div className={`absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-emerald-500 z-0 transition-all duration-1000`} 
-                         style={{ width: status === 'Active' ? '100%' : '50%' }}></div>
+                    <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-slate-100 z-0 overflow-hidden">
+                      {/* Active Line (GPU-composited scaleX avoids layout reflow) */}
+                      <div
+                        className="h-full w-full bg-emerald-500 origin-left transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+                        style={{ transform: `scaleX(${status === 'Active' ? 1 : 0.5})` }}
+                      />
+                    </div>
 
                     {/* Step 1: Submitted */}
                     <div className="relative z-10 flex flex-col items-center gap-2">
@@ -278,7 +281,7 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
 
            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
               {requirements.map((req, idx) => (
-                <div key={idx} className={`p-6 rounded-[2rem] border-2 transition-all flex flex-col gap-4
+                <div key={idx} className={`p-6 rounded-[2rem] border-2 transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:shadow-md flex flex-col gap-4
                   ${req.doc ? 'bg-slate-50 border-slate-100' : 'bg-white border-blue-100 shadow-md shadow-blue-50'}`}>
                    
                    <div className="flex items-center justify-between">
@@ -322,19 +325,19 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
                            href={seniorsAPI.getDocumentUrl(currentUser.id, req.doc.id)} 
                            target="_blank" 
                            rel="noreferrer"
-                           className="flex items-center justify-center gap-2 py-2.5 bg-systemBlue text-white rounded-xl font-black text-xs hover:bg-blue-800 transition-all shadow-lg shadow-blue-900/10 sm:flex-1"
+                           className="flex items-center justify-center gap-2 py-2.5 bg-systemBlue text-white rounded-xl font-black text-xs hover:bg-blue-800 active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200 shadow-lg shadow-blue-900/10 sm:flex-1"
                          >
                            <Eye size={16} /> VIEW
                          </a>
                          <button 
                            onClick={() => handleDeleteDocument(req.doc.id, req.type, req.label)}
-                           className="flex items-center justify-center gap-2 py-2.5 bg-white text-rose-600 border-2 border-rose-50 rounded-xl font-black text-xs hover:bg-rose-50 hover:border-rose-100 transition-all sm:flex-1"
+                           className="flex items-center justify-center gap-2 py-2.5 bg-white text-rose-600 border-2 border-rose-50 rounded-xl font-black text-xs hover:bg-rose-50 hover:border-rose-100 transition-[transform,background-color,border-color] duration-200 sm:flex-1"
                          >
                            <Trash2 size={16} /> CLEAR
                          </button>
                        </>
                      ) : (
-                       <label htmlFor={`user-document-upload-${req.type}`} className="col-span-2 cursor-pointer flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-xl font-black text-base hover:bg-blue-700 transition-all shadow-xl shadow-blue-600/20 active:scale-[0.98]">
+                       <label htmlFor={`user-document-upload-${req.type}`} className="col-span-2 cursor-pointer flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-xl font-black text-base hover:bg-blue-700 transition-[transform,background-color,box-shadow] duration-200 shadow-xl shadow-blue-600/20 active:scale-[0.98]">
                          <Upload size={20} /> UPLOAD
                          <input 
                            id={`user-document-upload-${req.type}`}

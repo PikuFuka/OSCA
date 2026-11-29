@@ -526,6 +526,13 @@ class BackupController extends Controller
             "UPDATE seniors SET password = ?, force_password_change = 1 WHERE password IS NULL OR TRIM(password) = ''",
             [$defaultHash]
         );
+
+        // Older dumps do not contain the vacancy table, so their deceased and
+        // deleted members still hold their OSCA IDs. Rebuild the reusable-ID
+        // pool after every restore so Available IDs reflects imported data.
+        // This runs last: it nulls osca_id on those records, and must not let
+        // the Pending-status normalization above touch them first.
+        Artisan::call('osca-ids:backfill-vacancies');
     }
 
     private function ensurePendingApprovalRequests(): void

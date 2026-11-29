@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Clock, CheckCircle2, AlertCircle, RefreshCcw, User, Loader2, Search, Trash2 } from 'lucide-react';
 import { activityLogsAPI } from '../services/api';
 import ConfirmModal from './ConfirmModal';
@@ -94,15 +94,18 @@ const HistoryLogView: React.FC<HistoryLogViewProps> = ({ notify }) => {
     }
   }, []);
 
-  useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs]);
+  const isInitialFetchRef = useRef(true);
 
-  // Debounced search
   useEffect(() => {
+    if (isInitialFetchRef.current) {
+      isInitialFetchRef.current = false;
+      fetchLogs(searchTerm || undefined);
+      return;
+    }
+
     const timer = setTimeout(() => {
       fetchLogs(searchTerm || undefined);
-    }, 400);
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchTerm, fetchLogs]);
 
@@ -130,12 +133,12 @@ const HistoryLogView: React.FC<HistoryLogViewProps> = ({ notify }) => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6 stagger-sequence">
       <div className="flex justify-end">
         <button
           onClick={() => setConfirmClear(true)}
           disabled={clearing || logs.length === 0}
-          className="flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-rose-50 text-rose-600 font-bold text-sm hover:bg-rose-100 transition-all disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-auto"
+          className="flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-rose-50 text-rose-600 font-bold text-sm hover:bg-rose-100 transition-colors duration-200 disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-auto"
         >
           <Trash2 size={16} /> 
           <span className="hidden sm:inline">Clear All Logs</span>
@@ -160,7 +163,7 @@ const HistoryLogView: React.FC<HistoryLogViewProps> = ({ notify }) => {
             <input
               type="text"
               placeholder="Search logs by action, user, or keyword…"
-              className="w-full pl-14 pr-6 py-3 rounded-2xl bg-white border border-slate-200 focus:outline-none focus:ring-4 focus:ring-blue-50 transition-all text-sm font-medium shadow-sm"
+              className="w-full pl-14 pr-6 py-3 rounded-2xl bg-white border border-slate-200 focus:outline-none focus:ring-4 focus:ring-blue-50 transition-[border-color,box-shadow] duration-200 text-sm font-medium shadow-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />

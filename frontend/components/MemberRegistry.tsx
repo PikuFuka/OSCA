@@ -1218,7 +1218,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
   };
   
   return (
-    <div className="space-y-8 stagger-sequence">
+    <div className="space-y-8">
       {/* Controls Bar */}
       <div className="relative z-30 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 w-full">
           {/* Search Input */}
@@ -1234,7 +1234,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               disabled={!hasInitialLoaded && loading}
-              className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-all font-medium shadow-sm disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-wait"
+              className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-[border-color,background-color,box-shadow] duration-150 font-medium shadow-sm disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-wait"
             />
             {isSearching && hasInitialLoaded && (
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-systemBlue">
@@ -1268,7 +1268,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
               name="registrySort"
               value={sortValue}
               onChange={(e) => { setSortValue(e.target.value); setPage(1); }}
-              className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-all font-semibold shadow-sm cursor-pointer appearance-none"
+              className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-[border-color,background-color,box-shadow] duration-150 font-semibold shadow-sm cursor-pointer appearance-none"
             >
               <option value="created_at:desc">Newest first</option>
               <option value="created_at:asc">Oldest first</option>
@@ -1287,7 +1287,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
             <button
               type="button"
               onClick={() => setFiltersOpen((o) => !o)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[13px] font-semibold shadow-sm transition-all ${filtersOpen || activeFilterCount > 0 ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}`}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[13px] font-semibold shadow-sm transition-colors ${filtersOpen || activeFilterCount > 0 ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}`}
             >
               <Filter size={16} strokeWidth={2.5} />
               Filters
@@ -1297,7 +1297,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
             </button>
 
             {filtersOpen && (
-              <div className="absolute right-0 top-full mt-2 w-[300px] bg-white border border-slate-200 rounded-2xl shadow-xl shadow-slate-200/60 p-4 space-y-4 z-50">
+              <div className="absolute right-0 top-full mt-2 w-[300px] bg-white border border-slate-200 rounded-2xl shadow-xl shadow-slate-200/60 p-4 space-y-4 z-50 origin-top-right animate-in fade-in zoom-in-95 duration-200">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Barangay</p>
                   <div className="relative">
@@ -1309,7 +1309,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                       name="registryBarangayFilter"
                       value={filterBarangay}
                       onChange={(e) => { setFilterBarangay(e.target.value); setPage(1); }}
-                      className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-all font-semibold shadow-sm cursor-pointer appearance-none"
+                      className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-[border-color,box-shadow] duration-200 font-semibold shadow-sm cursor-pointer appearance-none"
                     >
                       <option value="All Barangays">All Barangays</option>
                       {barangays.map(b => (
@@ -1333,7 +1333,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                       name="registryCategoryFilter"
                       value={filterCategory}
                       onChange={(e) => { setFilterCategory(e.target.value); setPage(1); }}
-                      className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-all font-semibold shadow-sm cursor-pointer appearance-none"
+                      className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-[border-color,box-shadow] duration-200 font-semibold shadow-sm cursor-pointer appearance-none"
                     >
                       <option value="All Categories">All Categories</option>
                       <option value="National">National</option>
@@ -1360,7 +1360,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                       value={ageMin}
                       onChange={(e) => setAgeMin(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
                       disabled={!hasInitialLoaded && loading}
-                      className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-all font-semibold shadow-sm tabular-nums disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-wait"
+                      className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-[border-color,box-shadow] duration-200 font-semibold shadow-sm tabular-nums disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-wait"
                     />
                     <span className="text-slate-300 font-bold">–</span>
                     <input
@@ -1372,7 +1372,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                       value={ageMax}
                       onChange={(e) => setAgeMax(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
                       disabled={!hasInitialLoaded && loading}
-                      className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-all font-semibold shadow-sm tabular-nums disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-wait"
+                      className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-systemBlue/50 focus:ring-3 focus:ring-systemBlue/10 transition-[border-color,box-shadow] duration-200 font-semibold shadow-sm tabular-nums disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-wait"
                     />
                   </div>
                 </div>
@@ -1420,7 +1420,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
             type="button"
             onClick={handleGenerateReport}
             disabled={isExporting || totalCount === 0}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-[13px] font-bold shadow-sm hover:bg-emerald-700 active:scale-[0.98] transition-all outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 shrink-0 ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-[13px] font-bold shadow-sm hover:bg-emerald-700 active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-150 outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 shrink-0 ${
               isExporting || totalCount === 0 ? 'opacity-50 cursor-not-allowed shadow-none' : ''
             }`}
             title={filtersActive ? 'Generate report based on active filters' : 'Generate full active members report'}
@@ -1529,7 +1529,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                 </tbody>
               ) : (
               <tbody
-                key={`${debouncedSearch}|${filterBarangay}|${filterCategory}|${debouncedAgeMin}|${debouncedAgeMax}|${sortValue}|${page}|${displayedSeniors[0]?.id ?? 'none'}|${displayedSeniors.length}|${totalCount}`}
+                
                 className="divide-y divide-slate-50 stagger-sequence"
               >
                 {displayedSeniors.length > 0 ? displayedSeniors.map((senior, idx) => {
@@ -1681,7 +1681,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                 type="button"
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+                className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -1695,7 +1695,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                   <button
                     key={pageNum}
                     onClick={() => setPage(pageNum)}
-                    className={`w-8 h-8 rounded-lg text-[12px] font-bold transition-all flex items-center justify-center ${
+                    className={`w-8 h-8 rounded-lg text-[12px] font-bold transition-[background-color,border-color,color,box-shadow] duration-150 flex items-center justify-center ${
                       page === pageNum
                         ? 'bg-systemBlue text-white shadow-sm shadow-blue-500/20'
                         : 'border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue'
@@ -1710,7 +1710,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                 type="button"
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+                className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
               >
                 <ChevronRight size={16} />
               </button>
@@ -1723,7 +1723,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
 
       {/* ID Generation Modal */}
       {idModalOpen && idGenerationSenior && createPortal(
-        <div className="id-print-overlay fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm modal-backdrop-in overflow-y-auto">
+        <div className="id-print-overlay fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 modal-backdrop-in overflow-y-auto">
           <div className="id-print-sheet hidden print:flex flex-col items-center justify-start gap-0 p-0 bg-white w-full">
             <style>{`
               @media print {
@@ -1812,7 +1812,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
           </div>
 
            <div className="id-generation-modal bg-white rounded-[2rem] w-full max-w-6xl shadow-2xl shadow-slate-950/20 overflow-hidden modal-panel-in flex flex-col max-h-[92vh] print:hidden">
-             <div className="p-5 md:px-7 md:py-5 border-b border-slate-100 flex items-center justify-between bg-white/95 backdrop-blur z-10">
+             <div className="p-5 md:px-7 md:py-5 border-b border-slate-100 flex items-center justify-between bg-white z-10">
                <div className="flex items-center gap-3">
                  <div className="p-2 bg-systemBlue text-white rounded-xl">
                    <IdCard size={24} />
@@ -1827,7 +1827,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
 
              <div className="id-modal-content flex flex-col lg:flex-row flex-1 overflow-hidden relative">
                 {isPhotoProcessing && (
-                  <div className="fixed inset-0 z-[120] bg-slate-900/45 backdrop-blur-md flex items-center justify-center p-6 modal-backdrop-in">
+                  <div className="fixed inset-0 z-[120] bg-slate-900/55 flex items-center justify-center p-6 modal-backdrop-in">
                     <div className="w-full max-w-sm bg-[#FFFBF1] rounded-3xl shadow-2xl border border-white/60 px-6 py-7 text-center modal-panel-in">
                       <div className="mx-auto mb-4 w-16 h-16 rounded-2xl bg-white/70 border border-slate-200/80 flex items-center justify-center shadow-sm">
                         <img src="img/pjn_logo.png" alt="Pagsanjan Logo" className="w-10 h-10 object-contain" />
@@ -1844,7 +1844,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                   </div>
                 )}
                 {/* Left Panel: Photo Capture */}
-                <div className={`id-modal-photo-panel w-full lg:w-1/3 p-6 md:p-7 overflow-y-auto transition-all ${mobileStep === 'photo' ? 'block' : 'hidden lg:block'}`}>
+                <div className={`id-modal-photo-panel w-full lg:w-1/3 p-6 md:p-7 overflow-y-auto ${mobileStep === 'photo' ? 'block' : 'hidden lg:block'}`}>
                    <h4 className="text-sm font-black uppercase tracking-widest text-slate-500 mb-4">Member Photo</h4>
                    <div className="aspect-square bg-slate-200 rounded-2xl mb-4 overflow-hidden relative border-2 border-slate-300 flex items-center justify-center">
                       {isWebcamActive ? (
@@ -1902,16 +1902,16 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                    <div className="space-y-3">
                       {!isWebcamActive ? (
                          <>
-                          <button onClick={startWebcam} disabled={isPhotoProcessing} className="w-full py-3 bg-systemBlue text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed"><Camera size={18} /> Open Webcam</button>
+                          <button onClick={startWebcam} disabled={isPhotoProcessing} className="w-full py-3 bg-systemBlue text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-800 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"><Camera size={18} /> Open Webcam</button>
                            <div className="relative">
                             <input id="member-id-upload" name="memberIdPhoto" type="file" accept="image/*" disabled={isPhotoProcessing} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed" onChange={handleFileUpload} />
-                            <button disabled={isPhotoProcessing} className="w-full py-3 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"><Upload size={18} /> Upload Image</button>
+                            <button disabled={isPhotoProcessing} className="w-full py-3 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-100 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"><Upload size={18} /> Upload Image</button>
                            </div>
                          </>
                       ) : (
                          <div className="grid grid-cols-2 gap-3">
-                           <button onClick={stopWebcam} disabled={isPhotoProcessing} className="py-3 bg-slate-200 text-slate-600 rounded-xl font-bold hover:bg-slate-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
-                           <button onClick={capturePhoto} disabled={isPhotoProcessing} className="py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">Capture</button>
+                           <button onClick={stopWebcam} disabled={isPhotoProcessing} className="py-3 bg-slate-200 text-slate-600 rounded-xl font-bold hover:bg-slate-300 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
+                           <button onClick={capturePhoto} disabled={isPhotoProcessing} className="py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed">Capture</button>
                          </div>
                       )}
 
@@ -1976,7 +1976,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                         <button
                           type="button"
                           onClick={() => setPhotoConfirmOpen(true)}
-                          className="w-full py-3 bg-white border border-rose-200 text-rose-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-rose-50 transition-all"
+                          className="w-full py-3 bg-white border border-rose-200 text-rose-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-rose-50 transition-colors duration-150"
                         >
                           <Trash2 size={18} /> Remove Photo
                         </button>
@@ -1987,13 +1987,13 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                           <button 
                              onClick={savePhoto} 
                             disabled={isPhotoProcessing}
-                            className="w-full py-3 bg-emerald-600 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="w-full py-3 bg-emerald-600 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-emerald-700 transition-colors duration-150 shadow-lg shadow-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed"
                            >
                               <Save size={18} /> Save to Profile
                            </button>
                            <button 
                              onClick={() => setMobileStep('preview')} 
-                             className="w-full py-3 bg-blue-50 text-blue-700 border border-blue-100 rounded-xl font-bold flex lg:hidden items-center justify-center gap-2 hover:bg-blue-100 transition-all"
+                             className="w-full py-3 bg-blue-50 text-blue-700 border border-blue-100 rounded-xl font-bold flex lg:hidden items-center justify-center gap-2 hover:bg-blue-100 transition-colors duration-150"
                            >
                              Proceed to Preview <ArrowLeft size={16} className="rotate-180" />
                            </button>
@@ -2020,7 +2020,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                         onClick={() => setIsIdFlipped(!isIdFlipped)}
                       >
                           {/* Hint Label */}
-                          <div className="absolute top-3 right-3 z-30 bg-black/60 text-white px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest pointer-events-none backdrop-blur-sm flex items-center gap-1">
+                          <div className="absolute top-3 right-3 z-30 bg-black/75 text-white px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest pointer-events-none flex items-center gap-1">
                             <RotateCw size={10} /> {isIdFlipped ? 'Show Front' : 'Show Back'}
                           </div>
 
@@ -2143,7 +2143,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                      <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                        <button
                          onClick={handlePrint}
-                         className="w-full sm:w-auto px-8 py-4 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-3 hover:bg-slate-800 transition-all shadow-xl"
+                         className="w-full sm:w-auto px-8 py-4 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-3 hover:bg-slate-800 active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200 shadow-xl"
                        >
                           <Printer size={18} /> Print Card
                        </button>
@@ -2161,7 +2161,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
 
       {/* Senior Profile Modal (Edit) */}
       {selectedSenior && createPortal(
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm modal-backdrop-in overflow-y-auto">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/55 modal-backdrop-in overflow-y-auto">
           <div className="bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden modal-panel-in flex flex-col my-auto max-h-full border border-slate-200">
             <div className="p-6 md:px-8 md:py-6 border-b border-slate-100 flex items-center justify-between bg-white z-10">
               <div className="flex items-center gap-4">
@@ -2215,23 +2215,23 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="md:col-span-2">
                       <label htmlFor="edit-oscaId" className="text-[10px] font-bold uppercase tracking-widest text-blue-500 mb-1 block pl-1">OSCA ID (Can be updated)</label>
-                      <input id="edit-oscaId" name="oscaId" type="text" value={editFormData.oscaId || ''} onChange={e => setEditFormData(prev => ({ ...prev, oscaId: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-blue-50/50 border border-blue-200 hover:bg-blue-50 hover:border-blue-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-blue-900 outline-none" />
+                      <input id="edit-oscaId" name="oscaId" type="text" value={editFormData.oscaId || ''} onChange={e => setEditFormData(prev => ({ ...prev, oscaId: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-blue-50/50 border border-blue-200 hover:bg-blue-50 hover:border-blue-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-blue-900 outline-none" />
                     </div>
                     <div>
                       <label htmlFor="edit-firstName" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">First Name</label>
-                      <input id="edit-firstName" name="firstName" type="text" value={editFormData.firstName || ''} onChange={e => setEditFormData(prev => ({ ...prev, firstName: e.target.value.replace(/[^a-zA-Z\s\-ñÑ\.]/g, '') }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none" />
+                      <input id="edit-firstName" name="firstName" type="text" value={editFormData.firstName || ''} onChange={e => setEditFormData(prev => ({ ...prev, firstName: e.target.value.replace(/[^a-zA-Z\s\-ñÑ\.]/g, '') }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none" />
                     </div>
                     <div>
                       <label htmlFor="edit-middleName" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">Middle Name</label>
-                      <input id="edit-middleName" name="middleName" type="text" value={editFormData.middleName || ''} onChange={e => setEditFormData(prev => ({ ...prev, middleName: e.target.value.replace(/[^a-zA-Z\s\-ñÑ\.]/g, '') }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none" />
+                      <input id="edit-middleName" name="middleName" type="text" value={editFormData.middleName || ''} onChange={e => setEditFormData(prev => ({ ...prev, middleName: e.target.value.replace(/[^a-zA-Z\s\-ñÑ\.]/g, '') }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none" />
                     </div>
                     <div>
                       <label htmlFor="edit-lastName" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">Last Name</label>
-                      <input id="edit-lastName" name="lastName" type="text" value={editFormData.lastName || ''} onChange={e => setEditFormData(prev => ({ ...prev, lastName: e.target.value.replace(/[^a-zA-Z\s\-ñÑ\.]/g, '') }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none" />
+                      <input id="edit-lastName" name="lastName" type="text" value={editFormData.lastName || ''} onChange={e => setEditFormData(prev => ({ ...prev, lastName: e.target.value.replace(/[^a-zA-Z\s\-ñÑ\.]/g, '') }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none" />
                     </div>
                     <div>
                       <label htmlFor="edit-extensionName" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">Extension Name</label>
-                      <select id="edit-extensionName" name="extensionName" value={editFormData.extensionName || ''} onChange={e => setEditFormData(prev => ({ ...prev, extensionName: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none appearance-none">
+                      <select id="edit-extensionName" name="extensionName" value={editFormData.extensionName || ''} onChange={e => setEditFormData(prev => ({ ...prev, extensionName: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none appearance-none">
                         <option value="">None</option>
                         {getExtensionSelectOptions(editFormData.extensionName).map((option) => (
                           <option key={option} value={option}>{option}</option>
@@ -2240,11 +2240,11 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                     </div>
                     <div>
                       <label htmlFor="edit-dateOfBirth" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">Birthday</label>
-                      <input id="edit-dateOfBirth" name="dateOfBirth" type="date" value={editFormData.dateOfBirth || ''} onChange={e => setEditFormData(prev => ({ ...prev, dateOfBirth: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none" />
+                      <input id="edit-dateOfBirth" name="dateOfBirth" type="date" value={editFormData.dateOfBirth || ''} onChange={e => setEditFormData(prev => ({ ...prev, dateOfBirth: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none" />
                     </div>
                     <div>
                       <label htmlFor="edit-pensionStatus" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">Pension Status</label>
-                      <select id="edit-pensionStatus" name="pensionStatus" value={editFormData.pensionStatus || ''} onChange={e => setEditFormData(prev => ({ ...prev, pensionStatus: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none appearance-none">
+                      <select id="edit-pensionStatus" name="pensionStatus" value={editFormData.pensionStatus || ''} onChange={e => setEditFormData(prev => ({ ...prev, pensionStatus: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none appearance-none">
                         <option value="Indigent">Indigent</option>
                         <option value="Pensioner">Pensioner</option>
                         <option value="National Social Pensioner">National Social Pensioner</option>
@@ -2254,17 +2254,17 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                     </div>
                     <div>
                       <label htmlFor="edit-barangay" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">Barangay</label>
-                      <select id="edit-barangay" name="barangay" value={editFormData.barangay || ''} onChange={e => setEditFormData(prev => ({ ...prev, barangay: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none appearance-none">
+                      <select id="edit-barangay" name="barangay" value={editFormData.barangay || ''} onChange={e => setEditFormData(prev => ({ ...prev, barangay: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none appearance-none">
                         {barangays.map(b => <option key={b} value={b}>{b}</option>)}
                       </select>
                     </div>
                     <div>
                       <label htmlFor="edit-contactNumber" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">Contact Number</label>
-                      <input id="edit-contactNumber" name="contactNumber" type="text" value={editFormData.contactNumber || ''} maxLength={13} onChange={e => setEditFormData(prev => ({ ...prev, contactNumber: filterPhoneNumber(e.target.value) }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none" />
+                      <input id="edit-contactNumber" name="contactNumber" type="text" value={editFormData.contactNumber || ''} maxLength={13} onChange={e => setEditFormData(prev => ({ ...prev, contactNumber: filterPhoneNumber(e.target.value) }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none" />
                     </div>
                     <div className="md:col-span-2">
                       <label htmlFor="edit-streetAddress" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">Street Address</label>
-                      <input id="edit-streetAddress" name="streetAddress" type="text" value={editFormData.streetAddress || ''} onChange={e => setEditFormData(prev => ({ ...prev, streetAddress: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none" />
+                      <input id="edit-streetAddress" name="streetAddress" type="text" value={editFormData.streetAddress || ''} onChange={e => setEditFormData(prev => ({ ...prev, streetAddress: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none" />
                     </div>
                   </div>
                 </div>
@@ -2272,7 +2272,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
             </div>
 
             <div className="p-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3 z-10 flex-wrap">
-              <button onClick={() => setSelectedSenior(null)} className="py-2.5 px-5 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-white hover:border-slate-300 transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-200 flex-1 md:flex-none">Cancel</button>
+              <button onClick={() => setSelectedSenior(null)} className="py-2.5 px-5 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-white hover:border-slate-300 transition-[transform,background-color,border-color] duration-150 active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-200 flex-1 md:flex-none">Cancel</button>
               <button
                 disabled={isProcessing}
                 onClick={async () => {
@@ -2324,7 +2324,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                     setIsProcessing(false);
                   }
                 }}
-                className="py-2.5 px-6 rounded-xl bg-systemBlue text-white font-bold text-sm hover:bg-blue-800 transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 shadow-md hover:shadow-lg flex items-center justify-center gap-2 flex-1 md:flex-none disabled:opacity-70 disabled:shadow-none"
+                className="py-2.5 px-6 rounded-xl bg-systemBlue text-white font-bold text-sm hover:bg-blue-800 transition-[transform,background-color,box-shadow] duration-150 active:scale-[0.98] outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 shadow-md hover:shadow-lg flex items-center justify-center gap-2 flex-1 md:flex-none disabled:opacity-70 disabled:shadow-none"
               >
                 {isProcessing ? <Loader2 size={16} className="animate-spin" /> : <Edit2 size={16} />}
                 {isProcessing ? 'Saving...' : 'Save Changes'}
@@ -2337,7 +2337,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
 
       {/* View Information & Documents Modal */}
       {viewModalOpen && createPortal(
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 md:p-6 bg-slate-900/50 backdrop-blur-sm modal-backdrop-in">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 md:p-6 bg-slate-900/55 modal-backdrop-in">
           <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col modal-panel-in border border-slate-200">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white z-10">
               <div className="flex items-center gap-4">
@@ -2492,7 +2492,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                             href={seniorsAPI.getDocumentUrl(selectedSeniorForView.oscaId, doc.id)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-4 p-4 rounded-2xl border-2 border-slate-50 hover:border-blue-100 hover:bg-blue-50/30 transition-all group w-full text-left"
+                            className="flex items-center gap-4 p-4 rounded-2xl border-2 border-slate-50 hover:border-blue-100 hover:bg-blue-50/30 transition-[border-color,background-color] duration-150 group w-full text-left"
                           >
                             <div className="w-12 h-12 rounded-xl bg-slate-100 group-hover:bg-blue-100 flex items-center justify-center text-slate-400 group-hover:text-blue-600 transition-colors">
                               <FileText size={24} />
@@ -2530,7 +2530,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
             <div className="p-6 border-t border-slate-100 bg-white flex justify-end">
               <button 
                 onClick={() => setViewModalOpen(false)}
-                className="py-2.5 px-6 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-200"
+                className="py-2.5 px-6 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-200"
               >
                 Close View
               </button>

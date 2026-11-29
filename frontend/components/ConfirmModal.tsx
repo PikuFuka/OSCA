@@ -80,7 +80,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const styles = getVariantStyles();
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm modal-backdrop-in">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 modal-backdrop-in">
       <div className="bg-white rounded-2xl w-full max-w-[28rem] shadow-2xl overflow-hidden modal-panel-in border border-slate-200 relative">
         
         {/* Close Button */}
@@ -106,14 +106,14 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
             <button
               onClick={onCancel}
-              className="order-2 sm:order-1 py-2.5 px-5 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-200"
+              className="order-2 sm:order-1 py-2.5 px-5 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 transition-[transform,background-color,border-color] duration-200 active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-200"
             >
               {cancelLabel}
             </button>
             <button
               onClick={onConfirm}
               disabled={loading}
-              className={`order-1 sm:order-2 py-2.5 px-5 rounded-xl font-bold text-sm transition-all shadow-md hover:shadow-lg active:scale-[0.98] outline-none focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 flex items-center justify-center gap-2 ${
+              className={`order-1 sm:order-2 py-2.5 px-5 rounded-xl font-bold text-sm transition-[transform,background-color,box-shadow] duration-200 shadow-md hover:shadow-lg active:scale-[0.98] outline-none focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 flex items-center justify-center gap-2 ${
                 loading ? 'bg-slate-100 text-slate-400 cursor-not-allowed shadow-none border border-slate-200' : styles.btn
               }`}
             >

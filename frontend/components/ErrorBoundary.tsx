@@ -44,7 +44,7 @@ class ErrorBoundary extends Component<Props, State> {
             </p>
             <button
               onClick={this.handleReload}
-              className="inline-flex items-center gap-2 px-8 py-3.5 bg-systemBlue text-white rounded-2xl font-bold text-sm uppercase tracking-widest hover:bg-blue-800 transition-all shadow-lg shadow-blue-100"
+              className="inline-flex items-center gap-2 px-8 py-3.5 bg-systemBlue text-white rounded-2xl font-bold text-sm uppercase tracking-widest hover:bg-blue-800 active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200 shadow-lg shadow-blue-100"
             >
               <RefreshCw size={16} /> Refresh Page
             </button>

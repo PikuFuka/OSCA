@@ -8,6 +8,7 @@ use App\Models\SeniorDocument;
 use App\Models\Request as SeniorRequest;
 use App\Models\ActivityLog;
 use App\Repositories\SeniorRepository;
+use App\Http\Resources\SeniorResource;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -36,10 +37,20 @@ class SeniorService
             $duplicateQuery = Senior::where('first_name', $validated['firstName'])
                 ->where('last_name', $validated['lastName'])
                 ->where('date_of_birth', $validated['dateOfBirth']);
-            if ($this->repo->applyValidOscaScope($duplicateQuery)->exists()) {
+            $existingDuplicate = $this->repo->applyValidOscaScope($duplicateQuery)->first();
+            if ($existingDuplicate) {
+                $existingResource = (new SeniorResource($existingDuplicate))->resolve();
                 abort(response()->json([
                     'success' => false,
-                    'message' => 'A senior with the same name and date of birth already exists. Please use the "Existing Member" option to update their record instead.',
+                    'duplicate' => true,
+                    'message' => 'Duplicate record detected: a senior with the same name and date of birth already exists.',
+                    'existing' => $existingResource,
+                    'existingSenior' => $existingResource,
+                    'existingRecord' => $existingResource,
+                    'duplicateRecord' => $existingResource,
+                    'submitted' => $validated,
+                    'submittedData' => $validated,
+                    'newRecord' => $validated,
                 ], 409));
             }
 

@@ -151,7 +151,7 @@ const SeniorHistorySection: React.FC<SeniorHistorySectionProps> = ({ seniorId, n
             type="button"
             onClick={() => setRequestOpen(true)}
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-xl bg-systemBlue px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-blue-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-systemBlue px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-[transform,background-color] duration-150 hover:bg-blue-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <IdCard size={15} />
             Request New ID
@@ -179,7 +179,7 @@ const SeniorHistorySection: React.FC<SeniorHistorySectionProps> = ({ seniorId, n
           <button
             type="button"
             onClick={loadHistory}
-            className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-all hover:border-systemBlue hover:text-systemBlue"
+            className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-[border-color,color] duration-150 hover:border-systemBlue hover:text-systemBlue"
           >
             Try again
           </button>
@@ -269,7 +269,7 @@ const SeniorHistorySection: React.FC<SeniorHistorySectionProps> = ({ seniorId, n
               id="id-request-reason"
               value={reason}
               onChange={(event) => setReason(event.target.value as IdRequestReason)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition-all focus:border-systemBlue focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition-[border-color,box-shadow] duration-150 focus:border-systemBlue focus:ring-2 focus:ring-blue-100"
             >
               <option value="Lost ID">Lost ID</option>
               <option value="Damaged ID">Damaged ID</option>
@@ -290,7 +290,7 @@ const SeniorHistorySection: React.FC<SeniorHistorySectionProps> = ({ seniorId, n
               rows={3}
               maxLength={500}
               placeholder="Add details about the lost or damaged ID."
-              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none transition-all placeholder:text-slate-400 focus:border-systemBlue focus:ring-2 focus:ring-blue-100"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 focus:border-systemBlue focus:ring-2 focus:ring-blue-100"
             />
           </div>
         </div>

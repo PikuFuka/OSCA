@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
 import { authedUrl } from '../core/api/client';
 
 export const scrollMainToTop = () => {
-  document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+  document.querySelector('main')?.scrollTo({ top: 0, behavior: 'auto' });
 };
 
 export const TABLE_ROW_CLASS = 'group hover:bg-slate-50/60 transition-colors';
@@ -102,7 +102,7 @@ const STATUS_STYLES: Record<string, string> = {
 const STATUS_DOT: Record<string, string> = {
   Active: 'bg-emerald-500',
   Approved: 'bg-emerald-500',
-  Pending: 'bg-amber-500 animate-pulse',
+  Pending: 'bg-amber-500',
   Rejected: 'bg-rose-500',
   Deceased: 'bg-slate-400',
 };
@@ -165,7 +165,7 @@ export const TableActionButton = ({
     title={title}
     onClick={onClick}
     disabled={disabled}
-    className={`${ACTION_SIZES[size]} flex items-center justify-center transition-all border shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${ACTION_TONES[tone]} ${className}`}
+    className={`${ACTION_SIZES[size]} flex items-center justify-center transition-[transform,background-color,color,border-color] duration-150 border shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${ACTION_TONES[tone]} ${className}`}
   >
     {children}
   </button>
@@ -242,7 +242,7 @@ export const PageJump = ({
       <button
         type="button"
         onClick={commit}
-        className="h-8 px-2.5 rounded-lg text-[12px] font-bold text-slate-500 border border-slate-200 bg-white hover:border-systemBlue hover:text-systemBlue transition-all"
+        className="h-8 px-2.5 rounded-lg text-[12px] font-bold text-slate-500 border border-slate-200 bg-white hover:border-systemBlue hover:text-systemBlue transition-colors duration-150"
       >
         Go
       </button>
@@ -279,7 +279,7 @@ export const TablePagination = ({
           type="button"
           onClick={() => onPage(Math.max(1, page - 1))}
           disabled={page <= 1}
-          className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+          className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
         >
           <ChevronLeft size={16} />
         </button>
@@ -288,7 +288,7 @@ export const TablePagination = ({
             key={pageNum}
             type="button"
             onClick={() => onPage(pageNum)}
-            className={`w-8 h-8 rounded-lg text-[12px] font-bold transition-all flex items-center justify-center ${
+            className={`w-8 h-8 rounded-lg text-[12px] font-bold transition-colors duration-150 flex items-center justify-center ${
               page === pageNum
                 ? 'bg-systemBlue text-white shadow-sm shadow-blue-500/20'
                 : 'border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue'
@@ -301,7 +301,7 @@ export const TablePagination = ({
           type="button"
           onClick={() => onPage(Math.min(totalPages, page + 1))}
           disabled={page >= totalPages}
-          className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+          className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
         >
           <ChevronRight size={16} />
         </button>

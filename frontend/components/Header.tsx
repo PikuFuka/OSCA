@@ -60,6 +60,39 @@ const getHeaderContent = (viewTitle: string) => {
   return map[normalized] || { title: normalized, subtitle: 'View and manage system information.' };
 };
 
+const formatHeaderClock = () => {
+  const now = new Date();
+  return {
+    time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+    date: now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+  };
+};
+
+const HeaderClock: React.FC = React.memo(() => {
+  const [clock, setClock] = useState(formatHeaderClock);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = formatHeaderClock();
+      setClock(prev => (prev.time === next.time && prev.date === next.date ? prev : next));
+    }, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="hidden xl:flex items-center gap-4 pr-5 border-r border-slate-200">
+      <div className="flex flex-col items-end justify-center h-full">
+        <p className="text-[13px] font-bold text-slate-800 tracking-tight leading-none mb-1">
+          {clock.time}
+        </p>
+        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">
+          {clock.date}
+        </p>
+      </div>
+    </div>
+  );
+});
+
 const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, onLogout, setView, onSelectSenior }) => {
   const barangays = useBarangays();
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -73,7 +106,6 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
   
   const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
-  const [dateTime, setDateTime] = useState(new Date());
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
@@ -335,10 +367,6 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
   const { title, subtitle } = getHeaderContent(viewTitle);
 
   // Real-time clock
-  useEffect(() => {
-    const timer = setInterval(() => setDateTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Password Change State
   const [passwordForm, setPasswordForm] = useState({
@@ -380,11 +408,11 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
   };
 
   return (
-    <header className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 h-[88px] flex items-center justify-between px-4 md:px-8 sticky top-0 z-40 transition-all no-print">
+    <header className="bg-white border-b border-slate-200/80 h-[88px] flex items-center justify-between px-4 md:px-8 sticky top-0 z-40 no-print">
       
       {/* Left Section: Context */}
       <div className="flex items-center gap-5 shrink-0">
-        <button onClick={toggleSidebar} className="p-2.5 hover:bg-slate-100 rounded-xl transition-all text-slate-500 hover:text-slate-900 md:hidden">
+        <button onClick={toggleSidebar} className="p-2.5 hover:bg-slate-100 rounded-xl transition-colors duration-200 text-slate-500 hover:text-slate-900 md:hidden">
           <Menu size={22} />
         </button>
         
@@ -403,7 +431,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
       {/* Center Section: Universal Search */}
       <div className="flex-1 max-w-2xl px-6 lg:px-12 hidden lg:flex" ref={searchRef}>
         <div className="relative w-full">
-          <div className={`flex items-center w-full bg-slate-50 border transition-all duration-200 rounded-2xl overflow-hidden shadow-sm group ${isSearchFocused ? 'border-systemBlue/50 ring-4 ring-systemBlue/5 bg-white' : 'border-slate-200/80 hover:border-slate-300'}`}>
+          <div className={`flex items-center w-full bg-slate-50 border transition-[border-color,background-color,box-shadow] duration-200 rounded-2xl overflow-hidden shadow-sm group ${isSearchFocused ? 'border-systemBlue/50 ring-4 ring-systemBlue/5 bg-white' : 'border-slate-200/80 hover:border-slate-300'}`}>
             <div className={`pl-4 pr-3 transition-colors ${isSearchFocused ? 'text-systemBlue' : 'text-slate-400 group-hover:text-slate-500'}`}>
               <Search size={18} strokeWidth={2.5} />
             </div>
@@ -437,7 +465,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                   
                   {/* Recent / Quick Nav when empty */}
                   <div className="overflow-y-auto no-scrollbar flex flex-col">
-                    <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50/80 border-y border-slate-100/50 sticky top-0 z-10 backdrop-blur-md">Quick Navigation</span>
+                    <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10">Quick Navigation</span>
                     {pageDirectory.slice(0, 4).map((item, idx) => (
                       <button
                         key={item.id}
@@ -478,7 +506,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                   {/* Senior Citizens Results */}
                   {searchResults.length > 0 && (
                     <div className="flex flex-col pb-1">
-                      <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50/80 border-y border-slate-100/50 sticky top-0 z-10 backdrop-blur-md flex items-center gap-1.5">
+                      <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
                         <User size={10} /> People
                         <span className="ml-auto text-[9px] font-bold text-slate-300 normal-case">{searchResults.length} found</span>
                       </span>
@@ -526,7 +554,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                   {/* Barangay Results */}
                   {matchedBarangays.length > 0 && (
                     <div className="flex flex-col pb-1">
-                      <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50/80 border-y border-slate-100/50 sticky top-0 z-10 backdrop-blur-md flex items-center gap-1.5">
+                      <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
                         <MapPin size={10} /> Barangays
                         <span className="ml-auto text-[9px] font-bold text-slate-300 normal-case">{matchedBarangays.length} match</span>
                       </span>
@@ -563,7 +591,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                   {/* Quick Actions Results */}
                   {filteredActions.length > 0 && (
                     <div className="flex flex-col pb-1">
-                      <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50/80 border-y border-slate-100/50 sticky top-0 z-10 backdrop-blur-md flex items-center gap-1.5">
+                      <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
                         <Plus size={10} /> Quick Actions
                       </span>
                       {filteredActions.map(action => {
@@ -594,7 +622,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                   {/* Pages Results */}
                   {filteredPages.length > 0 && (
                     <div className="flex flex-col pb-1">
-                      <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50/80 border-y border-slate-100/50 sticky top-0 z-10 backdrop-blur-md flex items-center gap-1.5">
+                      <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
                         <LayoutDashboard size={10} /> Pages
                       </span>
                       {filteredPages.map(page => {
@@ -639,22 +667,13 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
       <div className="flex items-center gap-4 shrink-0" ref={menuRef}>
         
         {/* Date & Time */}
-        <div className="hidden xl:flex items-center gap-4 pr-5 border-r border-slate-200">
-           <div className="flex flex-col items-end justify-center h-full">
-              <p className="text-[13px] font-bold text-slate-800 tracking-tight leading-none mb-1">
-                {dateTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-              </p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">
-                {dateTime.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-              </p>
-           </div>
-        </div>
+        <HeaderClock />
 
         {/* Utilities */}
         <div className="flex items-center gap-1.5">
           {/* Quick Actions */}
           <div className="relative">
-            <button onClick={() => toggleDropdown('quick')} className={`p-2.5 rounded-xl transition-all duration-200 ${openDropdown === 'quick' ? 'bg-systemBlue/10 text-systemBlue shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
+            <button onClick={() => toggleDropdown('quick')} className={`p-2.5 rounded-xl transition-[background-color,color,box-shadow] duration-200 ${openDropdown === 'quick' ? 'bg-systemBlue/10 text-systemBlue shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
               <Plus size={20} strokeWidth={2.5} />
             </button>
             {openDropdown === 'quick' && (
@@ -683,7 +702,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
           
           {/* Notifications */}
           <div className="relative">
-            <button onClick={() => toggleDropdown('notifications')} className={`relative p-2.5 rounded-xl transition-all duration-200 ${openDropdown === 'notifications' ? 'bg-systemBlue/10 text-systemBlue shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
+            <button onClick={() => toggleDropdown('notifications')} className={`relative p-2.5 rounded-xl transition-[background-color,color,box-shadow] duration-200 ${openDropdown === 'notifications' ? 'bg-systemBlue/10 text-systemBlue shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
               <Bell size={20} strokeWidth={2.5} />
               {unreadCount > 0 && (
                 <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full border-2 border-white px-1">
@@ -746,7 +765,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
 
         {/* Admin Profile */}
         <div className="relative">
-            <button onClick={() => toggleDropdown('profile')} className="flex items-center gap-3 cursor-pointer p-1.5 pr-3 rounded-[16px] hover:bg-slate-50 border border-transparent hover:border-slate-200/60 transition-all text-left group">
+            <button onClick={() => toggleDropdown('profile')} className="flex items-center gap-3 cursor-pointer p-1.5 pr-3 rounded-[16px] hover:bg-slate-50 border border-transparent hover:border-slate-200/60 transition-[background-color,border-color] duration-200 text-left group">
                 <div className="h-10 w-10 bg-slate-100 border border-slate-200/60 rounded-[12px] flex items-center justify-center relative overflow-hidden shrink-0 shadow-sm group-hover:shadow-md transition-shadow">
                    {currentUser.idPhoto ? (
                      <ProfilePhoto
@@ -806,7 +825,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
 
       {/* Settings Modal */}
       {isSettingsOpen && createPortal(
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm modal-backdrop-in">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 modal-backdrop-in">
           <div className="bg-white rounded-[24px] w-full max-w-lg p-6 md:p-8 modal-panel-in shadow-2xl">
              {/* Modal Header */}
              <div className="flex items-center justify-between mb-8">
@@ -856,7 +875,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                           type="password"
                           value={passwordForm.currentPassword}
                           onChange={(e) => setPasswordForm({...passwordForm, currentPassword: e.target.value})}
-                          className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-systemBlue/20 focus:border-systemBlue transition-all shadow-sm"
+                          className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-systemBlue/20 focus:border-systemBlue transition-[border-color,box-shadow] duration-150 shadow-sm"
                           placeholder="Required to authorize changes"
                         />
                       </div>
@@ -868,7 +887,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                               type="password"
                               value={passwordForm.newPassword}
                               onChange={(e) => setPasswordForm({...passwordForm, newPassword: e.target.value})}
-                              className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-systemBlue/20 focus:border-systemBlue transition-all shadow-sm"
+                              className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-systemBlue/20 focus:border-systemBlue transition-[border-color,box-shadow] duration-150 shadow-sm"
                               placeholder="Security minimum 8"
                             />
                          </div>
@@ -878,7 +897,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                               type="password"
                               value={passwordForm.confirmPassword}
                               onChange={(e) => setPasswordForm({...passwordForm, confirmPassword: e.target.value})}
-                              className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-systemBlue/20 focus:border-systemBlue transition-all shadow-sm"
+                              className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-systemBlue/20 focus:border-systemBlue transition-[border-color,box-shadow] duration-150 shadow-sm"
                               placeholder="Match new password"
                             />
                          </div>
@@ -902,4 +921,4 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
   );
 };
 
-export default Header;
+export default React.memo(Header);

@@ -46,7 +46,8 @@ class SeniorController extends Controller
     private function hasFulltextIndex(): bool
     {
         static $hasFt = null;
-        if ($hasFt !== null) return $hasFt;
+        if ($hasFt !== null)
+            return $hasFt;
         try {
             $hasFt = (bool) \Illuminate\Support\Facades\DB::selectOne(
                 "SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'seniors' AND index_name = 'seniors_ft_name' LIMIT 1"
@@ -71,14 +72,16 @@ class SeniorController extends Controller
             $q->where('osca_id', 'like', "%{$search}%")
                 ->orWhere('barangay', 'like', "%{$search}%");
 
-            if ($terms === []) return;
+            if ($terms === [])
+                return;
 
             // Use FULLTEXT for name search when available, but retain the LIKE
             // fallback for extension names, non-name fields, and short tokens.
             if ($this->hasFulltextIndex() && count($terms) <= 5) {
                 $boolean = implode(' ', array_map(function ($t) {
                     $clean = preg_replace('/[^\p{L}\p{N}]/u', '', $t);
-                    if ($clean === '' || mb_strlen($clean) < 2) return '';
+                    if ($clean === '' || mb_strlen($clean) < 2)
+                        return '';
                     return '+' . $clean . '*';
                 }, $terms));
                 $boolean = trim($boolean);
@@ -136,7 +139,7 @@ class SeniorController extends Controller
             ->distinct()
             ->orderBy('barangay')
             ->pluck('barangay')
-            ->map(fn ($barangay) => trim((string) $barangay))
+            ->map(fn($barangay) => trim((string) $barangay))
             ->filter()
             ->unique()
             ->values();
@@ -159,7 +162,8 @@ class SeniorController extends Controller
         $sortBy = $request->get('sort', 'last_name');
         $sortOrder = $request->get('order', 'asc');
         $allowedSortColumns = ['last_name', 'first_name', 'created_at', 'updated_at', 'barangay', 'status', 'age'];
-        if (!in_array($sortBy, $allowedSortColumns)) $sortBy = 'last_name';
+        if (!in_array($sortBy, $allowedSortColumns))
+            $sortBy = 'last_name';
         $sortOrder = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
 
         // Fast-path: cache paginated search results for 45s (file cache, offline-friendly)
@@ -183,7 +187,7 @@ class SeniorController extends Controller
 
         $exec = function () use ($request, $search, $hasSearch, $barangay, $status, $minAge, $maxAge, $category, $centenarians, $perPageRaw, $sortBy, $sortOrder) {
             $query = Senior::withCount('familyMembers')
-                ->select(['id','osca_id','first_name','middle_name','last_name','extension_name','date_of_birth','age','place_of_birth','sex','mothers_maiden_name','pension_status','barangay','street_address','contact_number','emergency_name','emergency_contact','rrn','national_id','community_tax_number','issued_on','issued_at','profile_photo_path','id_config','status','created_at','updated_at']);
+                ->select(['id', 'osca_id', 'first_name', 'middle_name', 'last_name', 'extension_name', 'date_of_birth', 'age', 'place_of_birth', 'sex', 'mothers_maiden_name', 'pension_status', 'barangay', 'street_address', 'contact_number', 'emergency_name', 'emergency_contact', 'rrn', 'national_id', 'community_tax_number', 'issued_on', 'issued_at', 'profile_photo_path', 'id_config', 'status', 'created_at', 'updated_at']);
 
             if (!$request->has('status')) {
                 $query->whereIn('status', ['Active', 'active', 'approved', 'Approved']);
@@ -214,7 +218,7 @@ class SeniorController extends Controller
                     $candidates[] = $toUtf8;
                 }
 
-                $candidates = array_values(array_unique(array_filter($candidates, fn ($v) => $v !== '')));
+                $candidates = array_values(array_unique(array_filter($candidates, fn($v) => $v !== '')));
                 $query->whereIn('barangay', $candidates);
             }
 
@@ -263,7 +267,7 @@ class SeniorController extends Controller
                         $q->whereRaw('LOWER(pension_status) LIKE ?', ['%local%']);
                     } elseif ($lower === 'pensioner') {
                         $q->whereRaw('LOWER(pension_status) LIKE ?', ['%pensioner%'])
-                          ->whereRaw('LOWER(pension_status) NOT LIKE ?', ['%social%']);
+                            ->whereRaw('LOWER(pension_status) NOT LIKE ?', ['%social%']);
                     } elseif ($lower === 'indigent') {
                         $q->whereRaw('LOWER(pension_status) LIKE ?', ['%indigent%']);
                     } elseif ($lower === 'none') {
@@ -298,7 +302,8 @@ class SeniorController extends Controller
     /**
      * Helper to transform senior model to frontend format
      */
-    private function transformSenior($senior) {
+    private function transformSenior($senior)
+    {
         $age = $senior->resolvedAge();
 
         return [
@@ -330,7 +335,7 @@ class SeniorController extends Controller
             'rrn' => $senior->rrn,
             'nationalId' => $senior->national_id,
             'communityTaxNumber' => $senior->community_tax_number,
-            'issuedOn' => $senior->issued_on ? ($senior->issued_on instanceof \Carbon\CarbonInterface ? $senior->issued_on->format('Y-m-d') : substr((string)$senior->issued_on, 0, 10)) : null,
+            'issuedOn' => $senior->issued_on ? ($senior->issued_on instanceof \Carbon\CarbonInterface ? $senior->issued_on->format('Y-m-d') : substr((string) $senior->issued_on, 0, 10)) : null,
             'issuedAt' => $senior->issued_at,
             'familyMembersCount' => $senior->family_members_count ?? 0,
             'updatedAt' => $senior->updated_at?->format('M d, Y h:i A') ?? null,
@@ -349,7 +354,7 @@ class SeniorController extends Controller
         }
 
         $seniors = $query->orderBy('deleted_at', 'desc')->get();
-        $transformed = $seniors->map(function($senior) {
+        $transformed = $seniors->map(function ($senior) {
             $data = $this->transformSenior($senior);
             $data['deleted_at'] = $senior->deleted_at->format('M d, Y H:i');
             return $data;
@@ -367,7 +372,7 @@ class SeniorController extends Controller
         $query = Senior::query()
             ->where(function ($q) {
                 $q->where('status', 'Deceased')
-                  ->orWhereHas('vacancyRecord', fn ($v) => $v->where('reason', OscaIdVacancy::REASON_DECEASED));
+                    ->orWhereHas('vacancyRecord', fn($v) => $v->where('reason', OscaIdVacancy::REASON_DECEASED));
             });
 
         if ($request->has('search')) {
@@ -375,7 +380,7 @@ class SeniorController extends Controller
         }
 
         $seniors = $query->orderBy('updated_at', 'desc')->get();
-        $transformed = $seniors->map(function($senior) {
+        $transformed = $seniors->map(function ($senior) {
             $data = $this->transformSenior($senior);
             // These are mortality records even if their live status was changed
             // (e.g. reverted/un-deceased while the ID is held in the vacancy pool).
@@ -441,13 +446,16 @@ class SeniorController extends Controller
             abort(403, 'Forbidden.');
         }
 
-        $senior = Senior::with(['familyMembers', 'documents' => function($query) {
-                            $query->select(['id', 'senior_id', 'document_type', 'file_path', 'file_name', 'mime_type', 'file_size']);
-                        }])
-                        ->whereNotNull('osca_id')
-                        ->whereRaw("TRIM(osca_id) <> ''")
-                        ->where('osca_id', $id)
-                        ->firstOrFail();
+        $senior = Senior::with([
+            'familyMembers',
+            'documents' => function ($query) {
+                $query->select(['id', 'senior_id', 'document_type', 'file_path', 'file_name', 'mime_type', 'file_size']);
+            }
+        ])
+            ->whereNotNull('osca_id')
+            ->whereRaw("TRIM(osca_id) <> ''")
+            ->where('osca_id', $id)
+            ->firstOrFail();
 
         $age = $senior->resolvedAge();
 
@@ -484,7 +492,7 @@ class SeniorController extends Controller
             'idConfig' => $senior->id_config,
             'idPhoto' => $senior->profile_photo_path ? '/api/storage/profiles/' . basename($senior->profile_photo_path) : null,
             'familyMembers' => $senior->familyMembers,
-            'documents' => $senior->documents->map(function($doc) use ($senior) {
+            'documents' => $senior->documents->map(function ($doc) use ($senior) {
                 return [
                     'id' => $doc->id,
                     'type' => $doc->document_type,
@@ -524,7 +532,7 @@ class SeniorController extends Controller
         }
 
         $path = storage_path('app/public/profile_photos/' . $filename);
-        
+
         if (!file_exists($path)) {
             abort(404);
         }
@@ -542,7 +550,7 @@ class SeniorController extends Controller
 
         return response()->file($path, [
             'Cache-Control' => 'public, max-age=86400, immutable',
-            'ETag'          => $etag,
+            'ETag' => $etag,
             'Last-Modified' => gmdate('D, d M Y H:i:s', $lastModified) . ' GMT',
         ]);
     }
@@ -890,10 +898,10 @@ class SeniorController extends Controller
         } catch (\Illuminate\Database\QueryException $e) {
             // Log database error (stripped of binary/bindings) to prevent JSON encoding crashes
             \Log::error("Database error during document upload: " . $e->getMessage());
-            
+
             // Check for max_allowed_packet error
             if (str_contains($e->getMessage(), 'packet') || str_contains($e->getMessage(), 'too large')) {
-                 return response()->json(['success' => false, 'message' => 'File too large for database setting (max_allowed_packet). Try a smaller file.'], 413);
+                return response()->json(['success' => false, 'message' => 'File too large for database setting (max_allowed_packet). Try a smaller file.'], 413);
             }
             return response()->json(['success' => false, 'message' => 'Database error while saving document.'], 500);
 
@@ -987,15 +995,15 @@ class SeniorController extends Controller
 
         } catch (\Illuminate\Database\QueryException $e) {
             \Log::error("Database error updating photo: " . $e->getMessage());
-            
+
             if (str_contains($e->getMessage(), 'packet') || str_contains($e->getMessage(), 'too large')) {
-                 return response()->json(['success' => false, 'message' => 'Image too large for database. Try a smaller one.'], 413);
+                return response()->json(['success' => false, 'message' => 'Image too large for database. Try a smaller one.'], 413);
             }
             return response()->json(['success' => false, 'message' => 'Database error while saving photo.'], 500);
 
         } catch (\Exception $e) {
-             \Log::error("Photo update failed: " . $e->getMessage());
-             return response()->json(['success' => false, 'message' => 'Update failed: ' . $e->getMessage()], 500);
+            \Log::error("Photo update failed: " . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Update failed: ' . $e->getMessage()], 500);
         }
     }
 
@@ -1054,8 +1062,8 @@ class SeniorController extends Controller
         }
 
         $document = SeniorDocument::where('id', $documentId)
-                                  ->where('senior_id', $senior->id)
-                                  ->firstOrFail();
+            ->where('senior_id', $senior->id)
+            ->firstOrFail();
 
         $binary = $document->getFileBinary();
         if ($binary === null) {
@@ -1075,8 +1083,8 @@ class SeniorController extends Controller
         $senior = $this->findSeniorByIdentifier($seniorId);
 
         $document = SeniorDocument::where('id', $documentId)
-                                  ->where('senior_id', $senior->id)
-                                  ->firstOrFail();
+            ->where('senior_id', $senior->id)
+            ->firstOrFail();
 
         // If it's an idPicture, we might want to also clear the profile_photo_path
         if ($document->document_type === 'idPicture') {
@@ -1133,7 +1141,7 @@ class SeniorController extends Controller
 
             if (!$isAllYears) {
                 $endOfYear = "$year-12-31 23:59:59";
-                $populationQuery->where(function($q) use ($endOfYear) {
+                $populationQuery->where(function ($q) use ($endOfYear) {
                     $q->where('created_at', '<=', $endOfYear)->orWhereNull('created_at');
                 });
                 $growthQuery->whereYear('created_at', $year);
@@ -1160,12 +1168,12 @@ class SeniorController extends Controller
 
             $heatmapQuery = clone $populationQuery;
             $allBarangayStats = $heatmapQuery->select('barangay as name', DB::raw('count(*) as count'))
-                                    ->groupBy('barangay')
-                                    ->orderByDesc('count')
-                                    ->get();
+                ->groupBy('barangay')
+                ->orderByDesc('count')
+                ->get();
 
             $maxDensity = $allBarangayStats->max('count') ?: 1;
-            $allBarangayStats = $allBarangayStats->map(function($stat) use ($maxDensity) {
+            $allBarangayStats = $allBarangayStats->map(function ($stat) use ($maxDensity) {
                 $stat->intensity = $stat->count / $maxDensity;
                 return $stat;
             });

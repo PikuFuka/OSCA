@@ -73,12 +73,12 @@ const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ formData, setFormData
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">Last Name *</label>
-          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700"
+          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,background-color,box-shadow] duration-150 font-bold text-slate-700"
             value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
         </div>
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">First Name *</label>
-          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700"
+          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,background-color,box-shadow] duration-150 font-bold text-slate-700"
             value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} />
         </div>
       </div>
@@ -86,13 +86,13 @@ const PersonalInfoTab: React.FC<PersonalInfoTabProps> = ({ formData, setFormData
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">Middle Name</label>
-          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700"
+          <input type="text" className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,background-color,box-shadow] duration-150 font-bold text-slate-700"
             value={formData.middleName} onChange={e => setFormData({...formData, middleName: e.target.value})} />
         </div>
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-2">Extension (Jr, Sr, etc.)</label>
           <select
-            className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-all font-bold text-slate-700 cursor-pointer"
+            className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-900 transition-[border-color,background-color,box-shadow] duration-150 font-bold text-slate-700 cursor-pointer"
             value={formData.extensionName}
             onChange={e => setFormData({...formData, extensionName: e.target.value})}
           >

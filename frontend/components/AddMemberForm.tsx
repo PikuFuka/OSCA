@@ -9,9 +9,10 @@ import {
   Wallet, Sparkles, Home as HomeIcon, UploadCloud, Paperclip, File as FileIcon,
   Lock, Eye, EyeOff, Clock, RefreshCw, Inbox, Loader2
 } from 'lucide-react';
-import { BARANGAYS, CurrentUser } from '../types';
+import { BARANGAYS, CurrentUser, ViewType } from '../types';
 import { seniorsAPI, requestsAPI, authAPI } from '../services/api';
 import ConfirmModal from './ConfirmModal';
+import DuplicateRecordModal from './DuplicateRecordModal';
 import TransitionWrapper from './TransitionWrapper';
 import Skeleton from './Skeleton';
 import { FormSkeleton } from './skeletons';
@@ -22,6 +23,7 @@ interface FormProps {
   onCancel?: () => void;
   currentUser?: CurrentUser;
   notify: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
+  setView?: (view: ViewType) => void;
 }
 
 type ApplicationMode = 'selection' | 'form';
@@ -51,7 +53,7 @@ type UppercaseFormField =
   | 'communityTaxNumber'
   | 'issuedAt';
 
-const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, notify }) => {
+const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, notify, setView }) => {
   const [mode, setMode] = useState<ApplicationMode>('selection');
   const [applicantType, setApplicantType] = useState<ApplicantType>('new');
   const [step, setStep] = useState(1);
@@ -66,6 +68,10 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
   
   // Confirmation state
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  // Duplicate record state
+  const [duplicateData, setDuplicateData] = useState<any>(null);
+  const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
+  const [postDeleteRedirect, setPostDeleteRedirect] = useState(false);
   
   // Recent accounts state
   const [recentSeniors, setRecentSeniors] = useState<any[]>([]);
@@ -205,9 +211,10 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
   const CARD_WIDTH = 'min(980px, 94vw)';
   const CARD_GAP = '24px';
 
-  // Auto-height + animation: inactive cards are absolute (no layout height) but still animate
+  // Auto-height + cross-slide: outgoing step fades/slides out in place while incoming settles at 60fps
   const getCardStyle = (index: number): React.CSSProperties => {
     const isCurrent = step === index;
+    const offsetX = isCurrent ? 0 : index > step ? 18 : -18;
     return {
       width: `calc(${CARD_WIDTH})`,
       maxWidth: '100%',
@@ -218,12 +225,10 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
       right: isCurrent ? undefined : 0,
       opacity: isCurrent ? 1 : 0,
       visibility: isCurrent ? 'visible' : 'hidden',
-      transform: isCurrent ? 'translate3d(0,0,0) scale(1)' : 'translate3d(0,0,0) scale(0.98)',
-      filter: isCurrent ? 'none' : 'blur(4px) saturate(0.6)',
+      transform: `translate3d(${offsetX}px, 0, 0)`,
       boxShadow: isCurrent ? '0 12px 40px -12px rgba(0,0,0,0.08)' : 'none',
       pointerEvents: isCurrent ? 'auto' : 'none',
-      willChange: 'transform, opacity, filter',
-      transition: 'all 360ms cubic-bezier(0.25, 1, 0.5, 1)',
+      transition: `transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ${isCurrent ? '0s' : '260ms'}`,
     };
   };
 
@@ -577,13 +582,24 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
         }
       }
 
-      onSuccess();
       const msg = isPublicUser 
         ? 'Application submitted! Your OSCA ID will be assigned upon approval.'
         : 'Application successfully processed!';
       notify(msg, "success");
+
+      if (postDeleteRedirect && setView) {
+        setPostDeleteRedirect(false);
+        setView(ViewType.APPROVAL);
+      } else {
+        onSuccess();
+      }
     } catch (error: any) {
       console.error(error);
+      if (error?.status === 409 && (error?.data?.duplicate || error?.data?.existing)) {
+        setDuplicateData(error.data);
+        setIsDuplicateOpen(true);
+        return;
+      }
       const serverMsg: string = error?.message || '';
       if (/at least 60/i.test(serverMsg)) {
         notify('Cannot register: applicant age is below 60. Please check the date of birth.', 'error');
@@ -619,7 +635,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
   // ... (ProgressStep, ReviewField, FileUploadField components remain same, omitting for brevity as they are unchanged)
   const ProgressStep = ({ num, title, icon: Icon, isActive, isCompleted }: any) => (
     <div
-      className={`relative flex h-12 min-w-[112px] flex-1 items-center gap-2 px-3 transition-all first:rounded-l-full last:rounded-r-full ${
+      className={`relative flex h-12 min-w-[112px] flex-1 items-center gap-2 px-3 transition-[background-color,color,box-shadow] duration-200 first:rounded-l-full last:rounded-r-full ${
         isActive
           ? 'z-10 bg-systemBlue text-white shadow-lg shadow-blue-200'
           : isCompleted
@@ -654,7 +670,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
   const FileUploadField = ({ label, id, accept, value, onChange }: any) => (
     <div className="relative group">
       <label htmlFor={id} className="block w-full cursor-pointer">
-        <div className={`h-16 rounded-xl border border-dashed border-dashed transition-all flex flex-col items-center justify-center p-4 text-center
+        <div className={`h-16 rounded-xl border border-dashed transition-colors duration-200 flex flex-col items-center justify-center p-4 text-center
           ${value ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50 hover:border-blue-300 hover:bg-blue-50'}`}>
           {value ? (
              <FileIcon className="text-emerald-500 mb-1" size={18} />
@@ -679,7 +695,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
 
   if (mode === 'selection') {
     return (
-      <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500 pb-12">
+      <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-300 pb-12">
         
         {/* Registration Gateway Hero */}
         <div className="text-center space-y-3 mb-8 pt-4">
@@ -706,7 +722,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 stagger-sequence">
           <button 
             onClick={() => handleStart('new')} 
-            className="group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-systemBlue transition-all text-left shadow-sm hover:shadow-xl hover:shadow-systemBlue/10 hover:-translate-y-1 flex flex-col h-full"
+            className="group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-systemBlue transition-[transform,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] text-left shadow-sm hover:shadow-xl hover:shadow-systemBlue/10 hover:-translate-y-1 flex flex-col h-full"
           >
             <div className="w-10 h-10 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center mb-5 group-hover:bg-blue-50 group-hover:text-systemBlue transition-colors border border-slate-100 group-hover:border-blue-100">
               <UserPlus size={18} />
@@ -722,7 +738,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
 
           <button 
             onClick={() => handleStart('existing')} 
-            className="group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-emerald-500 transition-all text-left shadow-sm hover:shadow-xl hover:shadow-emerald-500/10 hover:-translate-y-1 flex flex-col h-full"
+            className="group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-emerald-500 transition-[transform,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] text-left shadow-sm hover:shadow-xl hover:shadow-emerald-500/10 hover:-translate-y-1 flex flex-col h-full"
           >
             <div className="w-10 h-10 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center mb-5 group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors border border-slate-100 group-hover:border-emerald-100">
               <UserCheck size={18} />
@@ -739,7 +755,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
 
         {/* Recently Created Accounts Section (Live Activity Panel) */}
         {!isPublicUser && (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-700 delay-200 mt-12">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-300 delay-200 mt-12">
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-slate-100 text-slate-500 rounded-lg border border-slate-200">
@@ -945,23 +961,23 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Last Name *</label>
-                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none"
+                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
                     value={formData.lastName} onChange={e => setUppercaseFormField('lastName', filterLettersAndHyphen(e.target.value))} />
                 </div>
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">First Name *</label>
-                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none"
+                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
                     value={formData.firstName} onChange={e => setUppercaseFormField('firstName', filterLettersAndHyphen(e.target.value))} />
                 </div>
                 <div className="space-y-1 md:col-span-3">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Middle Name</label>
-                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none"
+                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
                     value={formData.middleName} onChange={e => setUppercaseFormField('middleName', filterLettersAndHyphen(e.target.value))} />
                 </div>
                 <div className="space-y-1 md:col-span-1">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Ext</label>
                   <select
-                    className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none cursor-pointer"
+                    className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none cursor-pointer"
                     value={formData.extensionName}
                     onChange={e => setFormData({...formData, extensionName: e.target.value})}
                   >
@@ -980,7 +996,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Birth Date *</label>
-                    <input type="date" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none"
+                    <input type="date" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
                       value={formData.dateOfBirth} onChange={e => setFormData({...formData, dateOfBirth: e.target.value})} />
                   </div>
                   <div className="space-y-1">
@@ -989,7 +1005,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                   </div>
                   <div className="space-y-1">
                       <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Sex *</label>
-                      <select className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none cursor-pointer"
+                      <select className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none cursor-pointer"
                           value={formData.sex} onChange={e => setFormData({...formData, sex: e.target.value})}>
                           <option value="Male">Male</option>
                           <option value="Female">Female</option>
@@ -997,7 +1013,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                   </div>
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Place of Birth</label>
-                    <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none"
+                    <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
                       value={formData.placeOfBirth} onChange={e => setUppercaseFormField('placeOfBirth', filterLettersAndLocation(e.target.value))} />
                   </div>
                 </div>
@@ -1013,12 +1029,12 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div className="space-y-1 md:col-span-8">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Street Address *</label>
-                  <input type="text" placeholder="House No., Street Name" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none"
+                  <input type="text" placeholder="House No., Street Name" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
                     value={formData.streetAddress} onChange={e => setUppercaseFormField('streetAddress', e.target.value)} />
                 </div>
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Barangay</label>
-                  <select className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none cursor-pointer"
+                  <select className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none cursor-pointer"
                     value={formData.barangay} onChange={e => setFormData({...formData, barangay: e.target.value})}>
                     {BARANGAYS.map(brgy => <option key={brgy} value={brgy}>{brgy}</option>)}
                   </select>
@@ -1034,7 +1050,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                       type="tel"
                       placeholder="09xx-xxx-xxxx"
                       maxLength={13}
-                      className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none"
+                      className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
                       value={formData.contactNumber}
                       onChange={e => {
                         const digits = filterPhoneNumber(e.target.value);
@@ -1073,12 +1089,12 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                         <div className="md:col-span-5 space-y-1">
                            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Full Name</label>
-                           <input className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                           <input className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                           placeholder="e.g. Juan Dela Cruz" value={tempMember.name} onChange={e => setTempMember({...tempMember, name: normalizeUppercaseValue(filterLettersAndHyphen(e.target.value))})} />
                         </div>
                         <div className="md:col-span-3 space-y-1">
                            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Relationship</label>
-                           <select className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none cursor-pointer"
+                           <select className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none cursor-pointer"
                               value={tempMember.relationship} onChange={e => setTempMember({...tempMember, relationship: e.target.value})} >
                               <option value="">Select...</option>
                               <option value="Spouse">Spouse</option>
@@ -1091,12 +1107,12 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                         </div>
                         <div className="md:col-span-2 space-y-1">
                             <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Age</label>
-                            <input className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                            <input className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                               placeholder="0" type="text" value={tempMember.age} onChange={e => setTempMember({...tempMember, age: filterNumbersAndHyphen(e.target.value)})} />
                         </div>
                         <div className="md:col-span-2 space-y-1">
                             <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Civil Status</label>
-                            <select className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none cursor-pointer"
+                            <select className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none cursor-pointer"
                               value={tempMember.civilStatus} onChange={e => setTempMember({...tempMember, civilStatus: e.target.value})} >
                               <option value="">Select...</option>
                               <option value="Single">Single</option>
@@ -1107,16 +1123,16 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                         </div>
                         <div className="md:col-span-4 space-y-1">
                             <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Occupation</label>
-                            <input className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                            <input className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                           placeholder="Work / Job" value={tempMember.occupation} onChange={e => setTempMember({...tempMember, occupation: normalizeUppercaseValue(filterLettersAndHyphen(e.target.value))})} />
                         </div>
                         <div className="md:col-span-4 space-y-1">
                             <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Monthly Income</label>
-                            <input className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                            <input className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                               placeholder="Amount" value={tempMember.income} onChange={e => setTempMember({...tempMember, income: e.target.value.replace(/[^0-9\-\.,]/g, '')})} />
                         </div>
                         <div className="md:col-span-4 flex items-end">
-                           <button type="button" onClick={addFamilyMember} className="w-full bg-systemBlue hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-100 mb-[1px]">
+                           <button type="button" onClick={addFamilyMember} className="w-full bg-systemBlue hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg text-sm transition-colors duration-150 flex items-center justify-center gap-2 shadow-lg shadow-blue-100 mb-[1px]">
                               <Plus size={18} /> Add to Roster
                            </button>
                         </div>
@@ -1130,7 +1146,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                   {formData.familyMembers.length > 0 ? (
                     <div className="grid grid-cols-1 gap-3">
                       {formData.familyMembers.map((member, idx) => (
-                        <div key={idx} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:border-blue-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group">
+                        <div key={idx} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:border-blue-100 transition-colors duration-150 flex flex-col md:flex-row md:items-center justify-between gap-4 group">
                            <div className="flex items-center gap-4">
                               <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-900 flex items-center justify-center font-black text-lg border border-blue-100">{member.name.charAt(0)}</div>
                               <div>
@@ -1143,7 +1159,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                            </div>
                            <div className="flex items-center gap-4 md:ml-auto border-t md:border-t-0 border-slate-50 pt-3 md:pt-0">
                                 {/* ... Status/Work/Income display ... */}
-                              <button onClick={() => removeFamilyMember(idx)} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 rounded-xl transition-all ml-auto md:ml-0 shadow-sm"><Trash2 size={18} /></button>
+                              <button onClick={() => removeFamilyMember(idx)} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 rounded-xl transition-colors duration-150 ml-auto md:ml-0 shadow-sm"><Trash2 size={18} /></button>
                            </div>
                         </div>
                       ))}
@@ -1178,17 +1194,17 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mt-6 pt-5 border-t border-slate-100">
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">RRN No. (Optional)</label>
-                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                     value={formData.rrn} onChange={e => setUppercaseFormField('rrn', filterNumbersAndHyphen(e.target.value))} />
                 </div>
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">National ID (Optional)</label>
-                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                     value={formData.nationalId} onChange={e => setUppercaseFormField('nationalId', filterNumbersAndHyphen(e.target.value))} />
                 </div>
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Mother's Maiden Name</label>
-                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                     value={formData.mothersMaidenName} onChange={e => setUppercaseFormField('mothersMaidenName', filterLettersAndHyphen(e.target.value))} />
                 </div>
               </div>
@@ -1197,17 +1213,17 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mt-4">
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Community Tax Number</label>
-                  <input type="text" placeholder="e.g. 12345678" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                  <input type="text" placeholder="e.g. 12345678" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                     value={formData.communityTaxNumber} onChange={e => setUppercaseFormField('communityTaxNumber', filterNumbersAndHyphen(e.target.value))} />
                 </div>
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Issued On</label>
-                  <input type="date" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none"
+                  <input type="date" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
                     value={formData.issuedOn} onChange={e => setFormData(prev => ({ ...prev, issuedOn: e.target.value }))} />
                 </div>
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Issued At</label>
-                  <input type="text" placeholder="e.g. Pagsanjan, Laguna" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                  <input type="text" placeholder="e.g. Pagsanjan, Laguna" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none placeholder:text-slate-400"
                     value={formData.issuedAt} onChange={e => setUppercaseFormField('issuedAt', filterLettersAndLocation(e.target.value))} />
                 </div>
               </div>
@@ -1227,7 +1243,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                         <input 
                           type={showPassword ? "text" : "password"} 
                           placeholder="Min 8 chars, 1 number, 1 special" 
-                          className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm bg-slate-50 border hover:bg-slate-100 hover:border-slate-300 transition-all font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${passwordHasMin && passwordHasNumber && passwordHasSpecial ? 'border-slate-200 focus:ring-blue-100 focus:border-blue-500' : 'border-rose-300 focus:ring-rose-100 focus:border-rose-500'}`}
+                          className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm bg-slate-50 border hover:bg-slate-100 hover:border-slate-300 transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${passwordHasMin && passwordHasNumber && passwordHasSpecial ? 'border-slate-200 focus:ring-blue-100 focus:border-blue-500' : 'border-rose-300 focus:ring-rose-100 focus:border-rose-500'}`}
                           value={formData.password} 
                           onChange={e => setFormData({...formData, password: e.target.value})} 
                         />
@@ -1250,7 +1266,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                         <input 
                           type={showConfirmPassword ? "text" : "password"} 
                           placeholder="Re-enter password" 
-                          className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm bg-slate-50 border hover:bg-slate-100 hover:border-slate-300 transition-all font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2
+                          className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm bg-slate-50 border hover:bg-slate-100 hover:border-slate-300 transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2
                             ${formData.confirmPassword && formData.password !== formData.confirmPassword 
                               ? 'border-rose-300 focus:ring-rose-100 focus:border-rose-500' 
                               : formData.confirmPassword && formData.password === formData.confirmPassword
@@ -1290,7 +1306,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-rose-400 uppercase tracking-widest pl-1">Contact Name</label>
-                    <input type="text" placeholder="e.g. Maria Dela Cruz" className="w-full px-3 py-2.5 rounded-lg text-sm bg-rose-50/50 border border-rose-200 hover:bg-rose-50 hover:border-rose-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-rose-300"
+                    <input type="text" placeholder="e.g. Maria Dela Cruz" className="w-full px-3 py-2.5 rounded-lg text-sm bg-rose-50/50 border border-rose-200 hover:bg-rose-50 hover:border-rose-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-100 transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none placeholder:text-rose-300"
                       value={formData.emergencyName} onChange={e => setUppercaseFormField('emergencyName', filterLettersAndHyphen(e.target.value))} />
                   </div>
                   <div className="space-y-1">
@@ -1299,7 +1315,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                       type="tel"
                       placeholder="09xx-xxx-xxxx"
                       maxLength={13}
-                      className="w-full px-3 py-2.5 rounded-lg text-sm bg-rose-50/50 border border-rose-200 hover:bg-rose-50 hover:border-rose-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-100 transition-all font-semibold text-slate-900 outline-none placeholder:text-rose-300"
+                      className="w-full px-3 py-2.5 rounded-lg text-sm bg-rose-50/50 border border-rose-200 hover:bg-rose-50 hover:border-rose-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-100 transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none placeholder:text-rose-300"
                       value={formData.emergencyContact}
                       onChange={e => {
                         const digits = filterPhoneNumber(e.target.value);
@@ -1354,7 +1370,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
         {/* NAVIGATION — tight to card, same width as card */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200" style={{ width: 'calc(min(980px, 94vw))', maxWidth: '100%', margin: '12px auto 0' }}>
             {step > 1 ? (
-              <button type="button" onClick={handleBack} className="order-2 sm:order-1 w-full sm:w-auto px-5 py-2 rounded-xl font-bold text-sm uppercase tracking-widest text-slate-400 hover:text-slate-600 hover:bg-slate-50 hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2 transition-all">
+              <button type="button" onClick={handleBack} className="order-2 sm:order-1 w-full sm:w-auto px-5 py-2 rounded-xl font-bold text-sm uppercase tracking-widest text-slate-400 hover:text-slate-600 hover:bg-slate-50 hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2 transition-[transform,background-color,color] duration-150">
                 <ArrowLeft size={16} /> Back
               </button>
             ) : <div className="hidden sm:block" />}
@@ -1363,7 +1379,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               type={step === 5 ? "submit" : "button"} 
               onClick={step === 5 ? undefined : handleNextStep}
               disabled={loading}
-              className={`order-1 sm:order-2 w-full sm:w-auto px-5 py-2 rounded-lg font-bold text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-3 shadow-xl 
+              className={`order-1 sm:order-2 w-full sm:w-auto px-5 py-2 rounded-lg font-bold text-sm uppercase tracking-widest transition-[transform,background-color,color,box-shadow] duration-150 flex items-center justify-center gap-3 shadow-xl 
                 ${loading ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none' : (step === 5 ? 'bg-emerald-600 text-white shadow-emerald-100 hover:bg-emerald-700 hover:-translate-y-0.5 active:scale-95' : 'bg-slate-900 text-white shadow-slate-200 hover:bg-black hover:-translate-y-0.5 active:scale-95')}`}>
               {loading ? (
                 <>
@@ -1383,6 +1399,23 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
       <ConfirmModal isOpen={isConfirmOpen} title="Finalize Registration?" variant="success" confirmLabel="Confirm Submission"
         message={isPublicUser ? "Confirm your application. You will receive a reference number shortly." : `Submit record for ${formData.firstName} to the registry?`}
         onConfirm={handleConfirmSubmit} onCancel={() => setIsConfirmOpen(false)} />
+
+      <DuplicateRecordModal
+        isOpen={isDuplicateOpen}
+        duplicateData={duplicateData}
+        formData={formData}
+        files={actualFiles}
+        currentUser={currentUser}
+        notify={notify}
+        onClose={() => { setIsDuplicateOpen(false); setDuplicateData(null); }}
+        onDeleted={() => { setPostDeleteRedirect(true); setIsDuplicateOpen(false); setDuplicateData(null); }}
+        onMerged={() => {
+          setIsDuplicateOpen(false);
+          setDuplicateData(null);
+          if (setView) setView(ViewType.MEMBER_REGISTRY);
+          else onSuccess();
+        }}
+      />
         </div>
       )}
     </TransitionWrapper>

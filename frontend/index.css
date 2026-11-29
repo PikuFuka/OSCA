@@ -9,10 +9,8 @@
 
   body {
     font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
-    background-color: #F2F2F7; /* iOS background light */
+    background-color: #F2F2F7;
+    /* iOS background light */
     color: #000;
     letter-spacing: -0.012em;
     scrollbar-gutter: stable;
@@ -22,7 +20,6 @@
   canvas,
   video {
     image-rendering: auto;
-    backface-visibility: hidden;
   }
 
   input:focus,
@@ -32,30 +29,32 @@
     background-color: #fff !important;
     box-shadow: none !important;
     border-color: #007aff !important;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: border-color 180ms ease, background-color 180ms ease;
   }
 
   button {
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    transition:
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  button:active {
-    transform: scale(0.96) brightness(0.9);
+  button:not(:disabled):active {
+    transform: scale3d(0.975, 0.975, 1);
   }
 
-  aside {
-    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  }
 
-  
 
-  /* iOS styled container cards */
+  /* iOS styled container cards. Solid fill keeps foreground text crisp —
+     a translucent backdrop-filter layer softens glyph edges. */
   .ios-card {
-    @apply bg-white/90 backdrop-blur-ios rounded-ios border border-slate-200/70 shadow-ios overflow-hidden text-slate-900;
+    @apply bg-white rounded-ios border border-slate-200/70 shadow-ios overflow-hidden text-slate-900;
   }
 
   .ios-input {
-    @apply bg-systemGray-6 border border-slate-200/70 rounded-ios px-4 py-3 text-slate-800 placeholder-slate-400 font-medium transition-all;
+    @apply bg-systemGray-6 border border-slate-200/70 rounded-ios px-4 py-3 text-slate-800 placeholder-slate-400 font-medium transition-[border-color, background-color] duration-200;
   }
 
   .ios-btn-primary {
@@ -75,7 +74,7 @@
   }
 
   .ios-section {
-    @apply bg-white/90 backdrop-blur-ios rounded-[2rem] border border-slate-200/80 shadow-ios;
+    @apply bg-white rounded-[2rem] border border-slate-200/80 shadow-ios;
   }
 
   .ios-btn-success {
@@ -123,105 +122,116 @@
     scrollbar-width: none;
   }
 
-  .view-enter {
-    animation: viewFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /*
+   * Routed view container. Only the main content area enters, so header/sidebar stay rock-steady.
+   * Pure opacity + translate3d (no scale3d) prevents viewport-wide bitmap re-rasterization.
+   */
+  .app-view {
+    animation: appViewEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  /* Shared one-by-one entrance for view content and table rows. */
-  .stagger-in > * {
-    animation: contentRiseIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  /* Shared one-by-one entrance for small card grids. */
+  .stagger-in>* {
+    animation: contentRiseIn 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
-  .stagger-in > *:nth-child(1) {
+  .stagger-in>*:nth-child(1) {
     animation-delay: 0ms;
   }
 
-  .stagger-in > *:nth-child(2) {
-    animation-delay: 22ms;
+  .stagger-in>*:nth-child(2) {
+    animation-delay: 36ms;
   }
 
-  .stagger-in > *:nth-child(3) {
-    animation-delay: 44ms;
+  .stagger-in>*:nth-child(3) {
+    animation-delay: 72ms;
   }
 
-  .stagger-in > *:nth-child(4) {
-    animation-delay: 66ms;
+  .stagger-in>*:nth-child(4) {
+    animation-delay: 108ms;
   }
 
-  .stagger-in > *:nth-child(5) {
-    animation-delay: 88ms;
+  .stagger-in>*:nth-child(5) {
+    animation-delay: 144ms;
   }
 
-  .stagger-in > *:nth-child(6) {
-    animation-delay: 110ms;
+  .stagger-in>*:nth-child(n + 6) {
+    animation-delay: 170ms;
   }
 
-  .stagger-in > *:nth-child(7) {
-    animation-delay: 132ms;
+  /* Lightweight card sequencing capped strictly so 60fps compositor limits are never exceeded. */
+  .stagger-sequence>* {
+    animation: contentRiseIn 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
-  .stagger-in > *:nth-child(8) {
-    animation-delay: 154ms;
+  .stagger-sequence>*:nth-child(1) {
+    animation-delay: 0ms;
   }
 
-  .stagger-in > *:nth-child(9) {
-    animation-delay: 176ms;
+  .stagger-sequence>*:nth-child(2) {
+    animation-delay: 32ms;
   }
 
-  .stagger-in > *:nth-child(10) {
-    animation-delay: 198ms;
+  .stagger-sequence>*:nth-child(3) {
+    animation-delay: 64ms;
   }
 
-  .stagger-in > *:nth-child(11) {
-    animation-delay: 220ms;
+  .stagger-sequence>*:nth-child(4) {
+    animation-delay: 96ms;
   }
 
-  .stagger-in > *:nth-child(12) {
-    animation-delay: 242ms;
+  .stagger-sequence>*:nth-child(5) {
+    animation-delay: 128ms;
   }
 
-  .stagger-in > *:nth-child(13) {
-    animation-delay: 264ms;
+  .stagger-sequence>*:nth-child(6) {
+    animation-delay: 150ms;
   }
 
-  .stagger-in > *:nth-child(14) {
-    animation-delay: 286ms;
+  /* Cap simultaneous GPU transform layers at 6; trailing items reveal with pure opacity. */
+  .stagger-sequence>*:nth-child(n + 7) {
+    animation: smoothFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) 165ms backwards;
   }
 
-  .stagger-in > *:nth-child(15) {
-    animation-delay: 308ms;
+  /* Table rows use pure opacity wave to avoid simultaneous GPU transform layers on load/scroll. */
+  tbody.stagger-sequence>tr {
+    animation: smoothFadeIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
-  .stagger-in > *:nth-child(n + 16) {
-    animation-delay: 308ms;
+  tbody.stagger-sequence>tr:nth-child(1) {
+    animation-delay: 0ms;
   }
 
-  /* Smooth one-by-one content reveal across views. */
-  .stagger-sequence > * {
-    animation: contentRiseIn 0.56s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-    will-change: opacity, transform;
+  tbody.stagger-sequence>tr:nth-child(2) {
+    animation-delay: 18ms;
   }
 
-  .stagger-sequence > *:nth-child(1) { animation-delay: 20ms; }
-  .stagger-sequence > *:nth-child(2) { animation-delay: 75ms; }
-  .stagger-sequence > *:nth-child(3) { animation-delay: 130ms; }
-  .stagger-sequence > *:nth-child(4) { animation-delay: 185ms; }
-  .stagger-sequence > *:nth-child(5) { animation-delay: 240ms; }
-  .stagger-sequence > *:nth-child(6) { animation-delay: 295ms; }
-  .stagger-sequence > *:nth-child(7) { animation-delay: 350ms; }
-  .stagger-sequence > *:nth-child(8) { animation-delay: 405ms; }
-  .stagger-sequence > *:nth-child(9) { animation-delay: 460ms; }
-  .stagger-sequence > *:nth-child(10) { animation-delay: 515ms; }
-  .stagger-sequence > *:nth-child(11) { animation-delay: 570ms; }
-  .stagger-sequence > *:nth-child(12) { animation-delay: 625ms; }
-  .stagger-sequence > *:nth-child(n + 13) { animation-delay: 660ms; }
+  tbody.stagger-sequence>tr:nth-child(3) {
+    animation-delay: 36ms;
+  }
+
+  tbody.stagger-sequence>tr:nth-child(4) {
+    animation-delay: 54ms;
+  }
+
+  tbody.stagger-sequence>tr:nth-child(5) {
+    animation-delay: 72ms;
+  }
+
+  tbody.stagger-sequence>tr:nth-child(6) {
+    animation-delay: 90ms;
+  }
+
+  tbody.stagger-sequence>tr:nth-child(7) {
+    animation-delay: 108ms;
+  }
+
+  tbody.stagger-sequence>tr:nth-child(n + 8) {
+    animation-delay: 120ms;
+  }
 
   .content-ready {
-    animation: contentReady 0.18s ease-out both;
-  }
-
-  .skeleton-wave {
-    isolation: isolate;
+    animation: contentReady 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .skeleton-wave::after {
@@ -229,66 +239,49 @@
     position: absolute;
     inset: 0;
     transform: translate3d(-120%, 0, 0);
-    background: linear-gradient(
-      100deg,
-      rgba(255, 255, 255, 0) 0%,
-      rgba(255, 255, 255, 0) 20%,
-      rgba(255, 255, 255, 0.35) 45%,
-      rgba(255, 255, 255, 0.7) 50%,
-      rgba(255, 255, 255, 0.35) 55%,
-      rgba(255, 255, 255, 0) 80%,
-      rgba(255, 255, 255, 0) 100%
-    );
-    animation: skeletonWave 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     will-change: transform;
+    background: linear-gradient(100deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0) 20%,
+        rgba(255, 255, 255, 0.35) 45%,
+        rgba(255, 255, 255, 0.7) 50%,
+        rgba(255, 255, 255, 0.35) 55%,
+        rgba(255, 255, 255, 0) 80%,
+        rgba(255, 255, 255, 0) 100%);
+    animation: skeletonWave 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     pointer-events: none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .skeleton-wave::after {
-      animation: none;
-      opacity: 0;
-    }
-  }
-
-  .toast-enter {
-    animation: toastSlideIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .toast-exit {
-    animation: toastSlideOut 0.22s cubic-bezier(0.4, 0, 1, 1) both;
-  }
-
   .brand-entry {
-    animation: brandFadeRise 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .brand-entry-logos {
-    animation: brandLogoPop 560ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+    animation: brandLogoPop 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
   }
 
   .brand-entry-title {
-    animation: brandFadeRise 620ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
   }
 
   .signup-entry-shell {
-    animation: brandFadeRise 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .signup-entry-header {
-    animation: brandLogoPop 560ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+    animation: brandLogoPop 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
   }
 
   .signup-entry-card {
-    animation: brandFadeRise 620ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
   }
 
   .login-entry-shell {
-    animation: brandFadeRise 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .login-entry-card {
-    animation: brandLogoPop 560ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+    animation: brandLogoPop 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
   }
 }
 
@@ -329,15 +322,16 @@
   box-shadow: 0 0 0 22px rgba(96, 165, 250, 0.11), 0 0 0 52px rgba(191, 219, 254, 0.22);
 }
 
-.registration-page > * {
+.registration-page>* {
   position: relative;
   z-index: 1;
 }
 
 main {
-  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+  contain: layout style;
   scroll-padding-block: 1rem;
   scrollbar-width: thin;
   scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
@@ -359,32 +353,34 @@ main::-webkit-scrollbar-thumb {
 }
 
 .form-header-enter {
-  animation: formHeaderEnter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: formHeaderEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .form-step-rail {
-  animation: formStepRailEnter 500ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  animation: formStepRailEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
 }
 
 @keyframes formHeaderEnter {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translate3d(0, -10px, 0);
   }
+
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes formStepRailEnter {
   from {
     opacity: 0;
-    transform: translateX(14px) scaleX(0.98);
+    transform: translate3d(12px, 0, 0);
   }
+
   to {
     opacity: 1;
-    transform: translateX(0) scaleX(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -393,31 +389,25 @@ main::-webkit-scrollbar-thumb:hover {
   background-clip: padding-box;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  main,
-  .form-header-enter,
-  .form-step-rail {
-    scroll-behavior: auto;
-    animation: none;
-  }
-}
-
 @media print {
   body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
   .no-print {
     display: none !important;
   }
+
   /* When the report sheet is present, it is the ONLY thing that may print.
      Stray app-layout boxes (empty cards, section padding, view wrappers)
      otherwise paginate into blank leading pages. Scoped by :has so ID-card
      and batch printing (which carry .print-container instead) are untouched. */
-  body:has(.report-a4-sheet) > #root,
-  body:has(.report-a4-sheet) > #modal-root {
+  body:has(.report-a4-sheet)>#root,
+  body:has(.report-a4-sheet)>#modal-root {
     display: none !important;
   }
+
   /* Stray fullscreen overlays (modal backdrops, dropdown scrims) would print
      as a dark tint — hide them, unless they carry print output inside
      (.print-container ID sheets must survive). */
@@ -426,6 +416,7 @@ main::-webkit-scrollbar-thumb:hover {
   aside {
     display: none !important;
   }
+
   * {
     animation: none !important;
     transition: none !important;
@@ -439,31 +430,45 @@ main::-webkit-scrollbar-thumb:hover {
   will-change: auto;
 }
 
-@keyframes viewFadeIn {
+@keyframes appViewEnter {
   from {
     opacity: 0;
+    transform: translate3d(0, 12px, 0);
   }
 
   to {
     opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes contentRiseIn {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.992);
+    transform: translate3d(0, 12px, 0);
   }
 
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes twEnter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), 1);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
 @keyframes contentReady {
   from {
-    opacity: 0.6;
+    opacity: 0.01;
   }
 
   to {
@@ -481,264 +486,367 @@ main::-webkit-scrollbar-thumb:hover {
   }
 }
 
-@keyframes toastSlideIn {
-  0% {
-    opacity: 0;
-    transform: translateY(-16px) scale(0.96);
-    filter: blur(4px);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-}
-
-@keyframes toastSlideOut {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.97);
-    filter: blur(2px);
-  }
-}
-
 @keyframes brandFadeRise {
   from {
     opacity: 0;
-    transform: translateY(14px);
-    filter: blur(2px);
+    transform: translate3d(0, 14px, 0);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes brandLogoPop {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.92);
+    transform: translate3d(0, 10px, 0) scale3d(0.96, 0.96, 1);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
-  /* Data Reveal & Transition Utilities — GPU-only for smooth 60fps */
-  .transition-wrapper-skeleton {
-    animation: skeletonShellIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-    will-change: opacity;
-  }
+/* Pure-opacity vertical cascade for heavy SVG/chart containers so Recharts draws stay crisp */
+.stagger-fade>* {
+  animation: smoothFadeIn 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
 
-  .transition-wrapper-skeleton-out {
-    animation: skeletonFadeOut 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    will-change: opacity, transform, filter;
-  }
-  .transition-fade-out {
-    animation: smoothFadeOut 0.2s ease-in forwards;
-  }
+.stagger-fade>*:nth-child(1) {
+  animation-delay: 0ms;
+}
 
-  .transition-fade-in {
-    animation: smoothFadeInScale 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-    will-change: opacity, transform;
-    transform: translateZ(0);
-    backface-visibility: hidden;
-  }
+.stagger-fade>*:nth-child(2) {
+  animation-delay: 45ms;
+}
 
-  /* Softer handoff when content provides its own sequencing (stagger). */
-  .transition-content-soft {
-    animation: contentRevealSoft 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-    will-change: opacity;
-    backface-visibility: hidden;
-  }
+.stagger-fade>*:nth-child(3) {
+  animation-delay: 90ms;
+}
 
-  /* Modal entrance: backdrop settles first, panel lifts in quickly.
+.stagger-fade>*:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.stagger-fade>*:nth-child(n + 5) {
+  animation-delay: 165ms;
+}
+
+.stagger-fade>*:nth-child(2) {
+  animation-delay: 30ms;
+}
+
+.stagger-fade>*:nth-child(3) {
+  animation-delay: 60ms;
+}
+
+.stagger-fade>*:nth-child(4) {
+  animation-delay: 90ms;
+}
+
+.stagger-fade>*:nth-child(n + 5) {
+  animation-delay: 110ms;
+}
+
+/* Lightweight compositor utilities backing animate-in / fade-in / slide-in-from-* / zoom-in-95 */
+.animate-in {
+  animation: twEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-in.duration-200 {
+  animation-duration: 200ms;
+}
+
+.animate-in.duration-300 {
+  animation-duration: 300ms;
+}
+
+.animate-in.duration-500 {
+  animation-duration: 400ms;
+}
+
+.animate-in.duration-700 {
+  animation-duration: 480ms;
+}
+
+.animate-in.duration-800 {
+  animation-duration: 800ms;
+}
+
+.animate-in.delay-200 {
+  animation-delay: 120ms;
+}
+
+.fade-in {
+  --tw-enter-opacity: 0;
+}
+
+.zoom-in-95 {
+  --tw-enter-scale: 0.95;
+}
+
+.slide-in-from-top-2 {
+  --tw-enter-translate-y: -8px;
+}
+
+.slide-in-from-top-4 {
+  --tw-enter-translate-y: -16px;
+}
+
+.slide-in-from-bottom-2 {
+  --tw-enter-translate-y: 8px;
+}
+
+.slide-in-from-bottom-4 {
+  --tw-enter-translate-y: 16px;
+}
+
+.slide-in-from-right-4 {
+  --tw-enter-translate-x: 16px;
+}
+
+/* Data Reveal & Transition Utilities — GPU-only for smooth 60fps */
+.transition-wrapper-skeleton {
+  animation: skeletonShellIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.transition-fade-out {
+  animation: smoothFadeOut 200ms ease-in forwards;
+}
+
+.transition-fade-in {
+  animation: smoothFadeInScale 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Softer handoff when content provides its own sequencing (stagger). */
+.transition-content-soft {
+  animation: contentRevealSoft 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Modal entrance: backdrop settles first, panel lifts in quickly.
      Reduced-motion users get the fade without movement. */
-  .modal-backdrop-in {
-    animation: modalBackdropIn 0.18s ease-out both;
-  }
+.modal-backdrop-in {
+  animation: modalBackdropIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
-  .modal-panel-in {
-    animation: modalPanelIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
-    will-change: opacity, transform;
-    transform: translateZ(0);
-    backface-visibility: hidden;
-  }
+.modal-panel-in {
+  animation: modalPanelIn 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 
-  .id-card-flip-shell {
-    perspective: 1400px;
-    background: transparent;
-    box-shadow: none;
-  }
+.id-card-flip-shell {
+  perspective: 1400px;
+  background: transparent;
+  box-shadow: none;
+}
 
-  .id-card-preview {
-    width: 480px;
-    height: 302.625px;
-    aspect-ratio: 856 / 539.8;
-  }
+.id-card-preview {
+  width: 480px;
+  height: 302.625px;
+  aspect-ratio: 856 / 539.8;
+}
 
-  .id-card-flip-stage {
-    position: absolute;
-    inset: 0;
-    transform-style: preserve-3d;
-    transform-origin: center center;
-    transition: transform 780ms cubic-bezier(0.2, 0.78, 0.2, 1);
-    will-change: transform;
-  }
+.id-card-flip-stage {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform-origin: center center;
+  transition: transform 800ms cubic-bezier(0.2, 0.78, 0.2, 1);
+  will-change: transform;
+}
 
-  .id-card-face {
-    background-color: #0f172a;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    transform-style: preserve-3d;
-    transform: translateZ(0.5px);
-  }
+.id-card-face {
+  background-color: #0f172a;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform-style: preserve-3d;
+  transform: translateZ(0.5px);
+}
 
-  .id-card-face-front {
-    transform: rotateY(0deg);
-  }
+.id-card-face-front {
+  transform: rotateY(0deg);
+}
 
-  .id-card-face-back {
-    transform: rotateY(180deg);
-  }
+.id-card-face-back {
+  transform: rotateY(180deg);
+}
 
-  .id-modal-content {
-    background: #e9eef5;
-  }
+.id-modal-content {
+  background: #e9eef5;
+}
 
+.id-modal-photo-panel {
+  background: linear-gradient(180deg, #f8fafc 0%, #eef3f8 100%);
+  border-right: 1px solid #d5deea;
+  box-shadow: 10px 0 24px -24px rgba(15, 23, 42, 0.8);
+}
+
+.id-modal-preview-panel {
+  background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f1f5f9 58%, #e5ebf2 100%);
+}
+
+.id-camera-preview {
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@media (max-width: 1023px) {
   .id-modal-photo-panel {
-    background: linear-gradient(180deg, #f8fafc 0%, #eef3f8 100%);
-    border-right: 1px solid #d5deea;
-    box-shadow: 10px 0 24px -24px rgba(15, 23, 42, 0.8);
+    border-right: 0;
+    border-bottom: 1px solid #d5deea;
   }
+}
 
-  .id-modal-preview-panel {
-    background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f1f5f9 58%, #e5ebf2 100%);
-  }
+.stagger-1 {
+  animation-delay: 30ms;
+}
 
-  .id-camera-preview {
-    transform-origin: center center;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-  }
+.stagger-2 {
+  animation-delay: 60ms;
+}
 
-  @media (max-width: 1023px) {
-    .id-modal-photo-panel {
-      border-right: 0;
-      border-bottom: 1px solid #d5deea;
-    }
-  }
+.stagger-3 {
+  animation-delay: 90ms;
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    .id-card-flip-stage {
-      transition: none;
-    }
-  }
-  
-  .stagger-1 { animation-delay: 30ms; }
-  .stagger-2 { animation-delay: 60ms; }
-  .stagger-3 { animation-delay: 90ms; }
-  .stagger-4 { animation-delay: 120ms; }
-  .stagger-5 { animation-delay: 150ms; }
-  
-  .chart-reveal {
-    animation: chartReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
+.stagger-4 {
+  animation-delay: 120ms;
+}
 
-  .dashboard-gender-bar {
-    transition: width 850ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
+.stagger-5 {
+  animation-delay: 150ms;
+}
+
+.chart-reveal {
+  animation: chartReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  contain: layout style;
+}
+
+.dashboard-gender-bar {
+  transform-origin: left center;
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
 @keyframes smoothFadeOut {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(-4px); }
-}
-
-@keyframes smoothFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes skeletonShellIn {
-  from { opacity: 0.01; }
-  to { opacity: 1; }
-}
-
-@keyframes skeletonFadeOut {
   from {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+
   to {
     opacity: 0;
     transform: translate3d(0, -4px, 0);
   }
 }
 
+@keyframes smoothFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes skeletonShellIn {
+  from {
+    opacity: 0.01;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes smoothFadeInScale {
-  from { opacity: 0.01; transform: translate3d(0, 10px, 0) scale(0.99); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 @keyframes contentRevealSoft {
-  from { opacity: 0.01; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 @keyframes modalBackdropIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes modalPanelIn {
-  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.98); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale3d(0.975, 0.975, 1);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
 }
 
 @keyframes chartReveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .toast-enter {
-  animation: toastEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: toastEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .toast-exit {
-  animation: toastExit 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: toastExit 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 @keyframes toastEnter {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.985);
+    transform: translate3d(0, -10px, 0) scale3d(0.985, 0.985, 1);
   }
+
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
 @keyframes toastExit {
   from {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
+
   to {
     opacity: 0;
-    transform: translateY(-12px) scale(0.96);
+    transform: translate3d(0, -10px, 0) scale3d(0.97, 0.97, 1);
   }
 }
 
@@ -754,6 +862,7 @@ main::-webkit-scrollbar-thumb:hover {
   from {
     transform: scaleX(1);
   }
+
   to {
     transform: scaleX(0);
   }
@@ -763,40 +872,68 @@ main::-webkit-scrollbar-thumb:hover {
    Parent sets --sr-index (0-based) per row; tbody re-mounts per result
    set (React key) so the animation replays on every new search. */
 .search-row-in {
-  animation: contentRiseIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  animation-delay: calc(min(var(--sr-index, 0), 14) * 22ms);
+  animation: contentRiseIn 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(min(var(--sr-index, 0), 10) * 26ms);
 }
 
 /* Search clear button: gentle pop-in */
 .search-clear-in {
-  animation: searchClearIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: searchClearIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes searchClearIn {
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
+  main {
+    scroll-behavior: auto;
+  }
+
+  .form-header-enter,
+  .form-step-rail,
   .search-row-in,
   .search-clear-in,
   .transition-wrapper-skeleton,
-  .transition-wrapper-skeleton-out,
+  .transition-fade-out,
   .transition-fade-in,
   .transition-content-soft,
-  .view-enter,
-  .stagger-in > *,
-  .stagger-sequence > *,
+  .content-ready,
+  .app-view,
+  .animate-in,
+  .stagger-in>*,
+  .stagger-sequence>*,
+  .stagger-fade>*,
+  .brand-entry,
+  .brand-entry-logos,
+  .brand-entry-title,
+  .signup-entry-shell,
+  .signup-entry-header,
+  .signup-entry-card,
+  .login-entry-shell,
+  .login-entry-card,
+  .toast-enter,
+  .toast-exit,
+  .toast-progress-bar,
   .chart-reveal,
   .dashboard-gender-bar {
     animation: none;
   }
 
-  .dashboard-gender-bar {
+  .skeleton-wave::after {
+    animation: none;
+    opacity: 0;
+  }
+
+  .dashboard-gender-bar,
+  .id-card-flip-stage {
     transition: none !important;
   }
 
@@ -809,5 +946,3 @@ main::-webkit-scrollbar-thumb:hover {
     will-change: auto;
   }
 }
-
-

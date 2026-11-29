@@ -177,10 +177,10 @@ const Toast: React.FC<ToastProps> = ({ message, type, isVisible, onClose }) => {
         onMouseLeave={handleMouseLeave}
         className={`
           pointer-events-auto relative overflow-hidden
-          bg-white/98 backdrop-blur-xl
+          bg-white/98
           border border-slate-200/80
           shadow-[0_10px_35px_-12px_rgba(15,23,42,0.25)]
-          rounded-xl transition-all duration-200
+          rounded-xl transition-[transform,opacity] duration-200
           ${isExiting ? 'toast-exit' : 'toast-enter'}
         `}
       >
