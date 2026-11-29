@@ -1,15 +1,25 @@
-# OSCA Senior Citizen ID & Management System
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="OSCA Senior Citizen ID &amp; Management System" width="100%" />
+</p>
 
-Web application for the Office of Senior Citizens Affairs (OSCA) of Pagsanjan, Laguna to manage senior citizen records, application approvals, dual-sided digital ID design and batch printing, and Excel reporting — running fully offline on the office LAN.
+<p align="center">
+  Web application for the Office of Senior Citizens Affairs (OSCA) of Pagsanjan, Laguna to manage senior citizen records, application approvals, dual-sided digital ID design and batch printing, and Excel reporting — running fully offline on the office LAN.
+</p>
 
-![Laravel 12](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Vite 6](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-MariaDB-4479A1?logo=mysql&logoColor=white)
-![PHP](https://img.shields.io/badge/PHP-8.2%E2%80%938.4-777BB4?logo=php&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.12%2B-339933?logo=nodedotjs&logoColor=white)
+<p align="center">
+  <img src="https://img.shields.io/badge/Laravel-12-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 12" />
+  <img src="https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 6" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3-0F172A?style=for-the-badge&logo=tailwindcss&logoColor=38BDF8" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/MySQL-MariaDB-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL" />
+  <img src="https://img.shields.io/badge/PHP-8.2%E2%80%938.4-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP 8.2-8.4" />
+  <img src="https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.12%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/divider.svg" alt="" width="100%" />
+</p>
 
 > [TODO: add screenshot of the Registry and the ID Studio]
 
@@ -452,3 +462,7 @@ Running `php artisan db:seed` (or `php artisan migrate --seed`) creates:
 
 - **License:** [TODO: license]
 - **Maintainer:** [TODO: maintainer contact]
+
+<p align="center">
+  <img src="docs/assets/footer.svg" alt="OSCA Pagsanjan Footer" width="100%" />
+</p>
