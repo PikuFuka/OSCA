@@ -25,6 +25,7 @@
 
 ## Table of Contents
 
+- [Staff Guide (For Non-Technical Users)](#staff-guide-for-non-technical-users)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
@@ -37,6 +38,43 @@
 - [CLI Commands](#cli-commands)
 - [Troubleshooting](#troubleshooting)
 - [License & Contact](#license--contact)
+
+---
+
+## Staff Guide (For Non-Technical Users)
+
+> **Not an IT person or developer?** You only need this section. Everything below [Tech Stack](#tech-stack) is for IT setup and maintenance.
+
+### 1. Opening the System
+
+- **On the main office computer (Windows):** Open the `OSCA` folder, open the `APP` folder, and double-click **`start.bat`**. Wait a few seconds for your web browser to open automatically.
+  - Keep the black command windows open while you work. Closing them turns the system off.
+- **On another computer in the office:** Make sure you are connected to the same office Wi-Fi or LAN cable, open Chrome, Edge, or Firefox, and type the office link given by IT (for example, `http://192.168.1.100:8000/app`). You do not need to install anything on your computer.
+- **No internet required:** Once running, the system works completely offline on the office network.
+
+### 2. Signing In
+
+1. Enter your assigned **email and password** (or **OSCA ID** for senior citizen portal accounts).
+2. If it is your first time logging in, the system will ask you to create a new personal password.
+3. Always sign out when you finish using a shared office computer.
+
+### 3. Common Office Tasks
+
+| What you want to do | Where to go in the app |
+| :--- | :--- |
+| Find, add, or update a senior citizen record | **Member Registry** (filter by barangay, age bracket, or status) |
+| Review new registrations or profile change requests | **Approvals** |
+| Design, preview, or print Senior Citizen IDs | **ID Studio** or **Batch Print** |
+| Add a member photo from another office PC | Click **Upload Photo** in the member form (live webcam only works on the main server PC or over HTTPS) |
+| Download Excel lists (masterlist, centenarians, deceased, new) | **Reports** |
+| Save a copy of the office database | **System Logs -> Backup -> Export Database** |
+
+### 4. Quick Fixes Before Calling IT
+
+- **The page will not load ("This site can't be reached"):** Check that the main server computer is turned on and that `start.bat` (or the server window) is still running.
+- **The page looks outdated after an update:** Press `Ctrl+F5` on your keyboard to refresh.
+- **You forgot your password or cannot access a page:** Ask an **Administrator** to reset your account or check your role.
+- **Moving to a new PC or installing updates:** Hand this page to your IT person and point them to [Transfer & Update Procedures](#transfer--update-procedures).
 
 ---
 
