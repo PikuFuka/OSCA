@@ -27,6 +27,7 @@ import { createPortal } from 'react-dom';
 import { Search, Edit2, Award, MapPin, X, User, Users, Calendar, Home, CreditCard, Phone, HeartPulse, IdCard, Trash2, UserX, Camera, Upload, Printer, RotateCw, QrCode, ArrowLeft, Move, Loader2, Save, Eye, FileText, FileCheck, Clock, Edit2Icon, ChevronLeft, ChevronRight, Filter, ArrowUpDown, FileSpreadsheet } from 'lucide-react';
 import { SeniorCitizen, CurrentUser, INITIAL_ID_CONFIG, ViewType } from '../types';
 import { seniorsAPI, activityLogsAPI, reportsAPI } from '../services/api';
+import { useOptionalBackgroundTasks } from '../context/BackgroundTasksContext';
 import { useBarangays } from '../hooks/useBarangays';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
 import { IdPrintPair, ID_CARD_PRINT_CSS, ID_PRINT_PAGE_CSS } from '../features/registry/print/IdCardPrint';
@@ -208,6 +209,8 @@ interface RegistryProps {
   currentUser: CurrentUser;
   notify: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
   setView?: (view: ViewType) => void;
+  initialMemberId?: string | null;
+  onMemberModalChange?: (memberId: string | null) => void;
 }
 
 const StaticLabel = ({ 
@@ -238,7 +241,14 @@ const InfoField = ({ label, value, className = "" }: { label: string, value: str
   </div>
 );
 
-const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView }) => {
+const MemberRegistry: React.FC<RegistryProps> = ({
+  currentUser,
+  notify,
+  setView,
+  initialMemberId,
+  onMemberModalChange,
+}) => {
+  const backgroundTasks = useOptionalBackgroundTasks();
   const [seniors, setSeniors] = useState<SeniorCitizen[]>([]);
   const barangays = useBarangays();
   const [loading, setLoading] = useState(true);
@@ -406,20 +416,45 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
     }
   };
 
-  const handleViewDetails = async (senior: SeniorCitizen) => {
+  const closeViewModal = () => {
+    setViewModalOpen(false);
+    onMemberModalChange?.(null);
+  };
+
+  const openMemberById = async (memberId: string, syncUrl = true) => {
     setFetchingDetails(true);
     setViewModalOpen(true);
     setSelectedSeniorForView(null);
+    if (syncUrl) {
+      onMemberModalChange?.(String(memberId));
+    }
     try {
-      const data = await seniorsAPI.getById(senior.id as any);
+      const data = await seniorsAPI.getById(memberId as any);
       setSelectedSeniorForView(data);
     } catch (error) {
       notify("Failed to load member details.", "error");
       setViewModalOpen(false);
+      onMemberModalChange?.(null);
     } finally {
       setFetchingDetails(false);
     }
   };
+
+  const handleViewDetails = async (senior: SeniorCitizen) => {
+    await openMemberById(String(senior.id), true);
+  };
+
+  // Auto-open member modal when navigated directly via #/registry/member/<id>
+  const lastOpenedHashMemberRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialMemberId) {
+      lastOpenedHashMemberRef.current = null;
+      return;
+    }
+    if (lastOpenedHashMemberRef.current === initialMemberId) return;
+    lastOpenedHashMemberRef.current = initialMemberId;
+    openMemberById(initialMemberId, false);
+  }, [initialMemberId]);
 
   const getMemberOscaId = (senior: any) => {
     return senior?.oscaId || senior?.osca_id || senior?.id || '';
@@ -1182,22 +1217,37 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
 
   const handleGenerateReport = async () => {
     if (isExporting) return;
+
+    const [sortField, sortDir] = sortValue.split(':');
+    const params = {
+      barangay: filterBarangay === 'All Barangays' ? undefined : filterBarangay,
+      category: filterCategory === 'All Categories' ? undefined : filterCategory,
+      min_age: debouncedAgeMin || ageMin.trim() || undefined,
+      max_age: debouncedAgeMax || ageMax.trim() || undefined,
+      search: debouncedSearch || searchTerm.trim() || undefined,
+      status: 'Active',
+      sort: sortField,
+      order: sortDir,
+      filtered: true,
+    };
+
+    if (backgroundTasks) {
+      setIsExporting(true);
+      try {
+        await backgroundTasks.startReportExport(params, filterBarangay);
+      } catch {
+        // Error notification already shown by BackgroundTasksContext
+      } finally {
+        setIsExporting(false);
+      }
+      return;
+    }
+
     setIsExporting(true);
     notify('Preparing your Excel report. Please wait...', 'info');
 
     try {
-      const [sortField, sortDir] = sortValue.split(':');
-      const { blob, filename } = await reportsAPI.downloadSeniorCitizensReport({
-        barangay: filterBarangay === 'All Barangays' ? undefined : filterBarangay,
-        category: filterCategory === 'All Categories' ? undefined : filterCategory,
-        min_age: debouncedAgeMin || ageMin.trim() || undefined,
-        max_age: debouncedAgeMax || ageMax.trim() || undefined,
-        search: debouncedSearch || searchTerm.trim() || undefined,
-        status: 'Active',
-        sort: sortField,
-        order: sortDir,
-        filtered: true,
-      });
+      const { blob, filename } = await reportsAPI.downloadSeniorCitizensReport(params);
 
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -1462,18 +1512,19 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
       )}
       
       {/* Table Container Card */}
-      <TransitionWrapper isLoading={loading && seniors.length === 0} animateContent={false} skeleton={
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden relative">
-          <div className="overflow-x-auto">
-            <RegistrySkeleton />
-          </div>
-        </div>
-      }>
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden relative">
-        {isSearching && <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-orange-400 via-amber-400 to-blue-500 animate-pulse z-10" aria-hidden />}
+        {isSearching && <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-orange-400 via-amber-400 to-blue-500 animate-pulse z-30" aria-hidden />}
+        <TransitionWrapper
+          isLoading={(loading && seniors.length === 0) || isSearching}
+          animateContent={false}
+          subtleRise
+          skeleton={
+            <RegistrySkeleton
+              rows={isSearching ? Math.max(5, Math.min(15, seniors.length || 10)) : 15}
+            />
+          }
+        >
         <div className="overflow-x-auto overflow-y-clip">
-          {!(loading && seniors.length === 0) && (
-            <div className="transition-opacity duration-200">
             <table className="w-full text-left table-fixed">
               <thead className="bg-slate-50/70">
                 <tr className="border-b border-slate-100">
@@ -1485,51 +1536,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                   <TableHeadCell className="px-6 w-[14%]" align="right">Actions</TableHeadCell>
                 </tr>
               </thead>
-              {isSearching ? (
-                <tbody className="divide-y divide-slate-50">
-                  {Array.from({ length: 10 }).map((_, i) => (
-                    <tr key={`search-skeleton-${i}`} className="bg-white">
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <Skeleton.Rect className="w-9 h-9 rounded-xl shrink-0" />
-                          <div className="min-w-0 flex flex-col gap-1 w-full max-w-[200px]">
-                            <Skeleton.Text className="w-3/4 h-3.5" />
-                            <Skeleton.Text className="w-1/2 h-2.5" />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <div className="flex flex-col items-center gap-1">
-                          <Skeleton.Text className="w-8 h-3.5" />
-                          <Skeleton.Text className="w-16 h-2.5" />
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-center">
-                          <Skeleton.Rect className="w-20 h-5 rounded-lg" />
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-center">
-                          <Skeleton.Rect className="w-16 h-5 rounded-full" />
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <Skeleton.Text className="w-24 h-3.5 mx-auto" />
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {Array.from({ length: 4 }).map((__, j) => (
-                            <Skeleton.Rect key={j} className="w-7 h-7 rounded-lg shrink-0" />
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              ) : (
               <tbody
-                
                 className="divide-y divide-slate-50 stagger-sequence"
               >
                 {displayedSeniors.length > 0 ? displayedSeniors.map((senior, idx) => {
@@ -1661,15 +1668,11 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                   />
                 )}
               </tbody>
-              )}
             </table>
-            </div>
-            )}
         </div>
 
         {/* Pagination */}
-        {!loading && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/30">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/30">
             <ShowingText
               from={displayedSeniors.length ? (page - 1) * itemsPerPage + 1 : 0}
               to={(page - 1) * itemsPerPage + displayedSeniors.length}
@@ -1716,10 +1719,9 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
               </button>
               <PageJump page={page} totalPages={totalPages} onJump={setPage} />
             </div>
-          </div>
-        )}
+        </div>
+        </TransitionWrapper>
       </div>
-      </TransitionWrapper>
 
       {/* ID Generation Modal */}
       {idModalOpen && idGenerationSenior && createPortal(
@@ -2350,7 +2352,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
                 </div>
               </div>
               <button 
-                onClick={() => setViewModalOpen(false)}
+                onClick={closeViewModal}
                 className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors outline-none focus:ring-2 focus:ring-slate-200"
               >
                 <X size={20} />
@@ -2529,7 +2531,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({ currentUser, notify, setView 
 
             <div className="p-6 border-t border-slate-100 bg-white flex justify-end">
               <button 
-                onClick={() => setViewModalOpen(false)}
+                onClick={closeViewModal}
                 className="py-2.5 px-6 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-200"
               >
                 Close View

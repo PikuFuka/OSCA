@@ -11,6 +11,8 @@ import {
   UserRound,
 } from 'lucide-react';
 import ConfirmModal from '../../../components/ConfirmModal';
+import Skeleton from '../../../components/Skeleton';
+import TransitionWrapper from '../../../components/TransitionWrapper';
 import { seniorsAPI } from '../api/seniorsApi';
 import {
   mapSeniorHistory,
@@ -159,18 +161,24 @@ const SeniorHistorySection: React.FC<SeniorHistorySectionProps> = ({ seniorId, n
         </div>
       </div>
 
-      {loading ? (
-        <div role="status" aria-live="polite" className="space-y-3 px-5 py-6">
-          <span className="sr-only">Loading history...</span>
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="flex items-center gap-3 animate-pulse">
-              <div className="h-8 w-8 rounded-lg bg-slate-100" />
-              <div className="h-3 w-1/3 rounded bg-slate-100" />
-              <div className="h-3 w-1/4 rounded bg-slate-100" />
-            </div>
-          ))}
-        </div>
-      ) : error ? (
+      <TransitionWrapper
+        isLoading={loading}
+        animateContent={false}
+        subtleRise
+        skeleton={
+          <div role="status" aria-live="polite" className="space-y-3 px-5 py-6">
+            <span className="sr-only">Loading history...</span>
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="flex items-center gap-3">
+                <Skeleton.Rect className="h-8 w-8 rounded-lg shrink-0" />
+                <Skeleton.Text className="h-3.5 w-1/3" />
+                <Skeleton.Text className="h-3.5 w-1/4" />
+              </div>
+            ))}
+          </div>
+        }
+      >
+      {error ? (
         <div role="alert" className="px-5 py-8 text-center">
           <p className="text-sm font-bold text-slate-700">Unable to load history.</p>
           <p className="mt-1 text-xs font-medium text-slate-500">
@@ -245,6 +253,7 @@ const SeniorHistorySection: React.FC<SeniorHistorySectionProps> = ({ seniorId, n
           </table>
         </div>
       )}
+      </TransitionWrapper>
 
       <ConfirmModal
         isOpen={requestOpen}

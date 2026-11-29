@@ -145,17 +145,6 @@ const HistoryLogView: React.FC<HistoryLogViewProps> = ({ notify }) => {
         </button>
       </div>
 
-      <TransitionWrapper isLoading={loading} animateContent={false} skeleton={
-        <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-slate-50 bg-slate-50/30">
-            <Skeleton.Rect className="w-full md:w-96 h-12 rounded-2xl" />
-          </div>
-          <div className="p-4 bg-slate-50 border-b border-slate-100">
-            <Skeleton.Text className="w-48 h-3" />
-          </div>
-          <HistoryLogSkeleton />
-        </div>
-      }>
       <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-slate-50 bg-slate-50/30">
           <div className="relative w-full md:w-96">
@@ -174,10 +163,10 @@ const HistoryLogView: React.FC<HistoryLogViewProps> = ({ notify }) => {
           <span className="ml-10">Activity Details</span>
           <span>Time & User</span>
         </div>
-        
-        <div className="divide-y divide-slate-100 stagger-sequence">
-          {!loading && (
-            fetchError ? (
+
+        <TransitionWrapper isLoading={loading} animateContent={false} subtleRise skeleton={<HistoryLogSkeleton />}>
+        <div className="divide-y divide-slate-100">
+          {fetchError ? (
             <div className="p-12 text-center text-rose-500">
               <AlertCircle size={32} className="mx-auto mb-3" />
               <p className="font-bold">Unable to load activity logs.</p>
@@ -210,10 +199,10 @@ const HistoryLogView: React.FC<HistoryLogViewProps> = ({ notify }) => {
                 </div>
               </div>
             ))
-          ))}
+          )}
         </div>
+        </TransitionWrapper>
       </div>
-      </TransitionWrapper>
 
       <ConfirmModal
         isOpen={confirmClear}

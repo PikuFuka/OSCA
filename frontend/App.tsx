@@ -20,6 +20,8 @@ import BatchPrint from './components/BatchPrint';
 import UserDashboard from './components/UserDashboard';
 import UserReview from './components/UserReview';
 import AvailableIdsView from './components/AvailableIdsView';
+import BackgroundTaskBar from './components/BackgroundTaskBar';
+import { clearAddMemberDrafts } from './utils/draftStorage';
 
 import { 
   ArrowLeft, 
@@ -33,18 +35,15 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
+import { BackgroundTasksProvider } from './context/BackgroundTasksContext';
 import { authAPI } from './services/api';
-
-type ReportSection = 'masterlist' | 'centenarians' | 'deceased' | 'newly-registered';
-
-// Views a Senior account is allowed to mount. Anything else falls back to the
-// portal dashboard so an admin-only screen can never fire a request with a
-// senior token (which would be rejected with 403).
-const SENIOR_ALLOWED_VIEWS: ViewType[] = [
-  ViewType.USER_DASHBOARD,
-  ViewType.USER_REVIEW,
-  ViewType.ADD_MEMBER,
-];
+import {
+  ReportSection,
+  buildHashRoute,
+  getDefaultViewForUser,
+  parseHashRoute,
+  resolveAuthorizedView,
+} from './utils/viewRouting';
 
 const TECHNICAL_MESSAGE_PATTERN = /(axios|network error|request failed|sqlstate|exception|trace|stack|typeerror|syntaxerror|referenceerror|unauthorized|forbidden|http\s*\d{3}|status\s*\d{3}|csrf|token|cannot read properties)/i;
 
@@ -60,24 +59,128 @@ const toUserFriendlyMessage = (message: string, type: ToastType) => {
 // re-render charts when Dashboard is active.
 const MemoDashboard = React.memo(Dashboard);
 
+const BootSplash: React.FC<{ exiting: boolean }> = ({ exiting }) => (
+  <div
+    aria-hidden={exiting || undefined}
+    className={`fixed inset-0 z-[9999] h-screen w-full flex flex-col items-center justify-center bg-slate-50 overflow-hidden ${
+      exiting ? 'app-splash-exit' : ''
+    }`}
+  >
+    {/* Background elements */}
+    <div className="absolute inset-0 z-0 opacity-30">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(191,219,254,0.85),transparent_50%),radial-gradient(circle_at_bottom_right,rgba(254,243,199,0.85),transparent_50%)]"></div>
+    </div>
+
+    <div className="relative z-10 flex flex-col items-center">
+      <div className="relative mb-8">
+        <div className="w-24 h-24 bg-white rounded-[2rem] shadow-2xl shadow-blue-900/10 flex items-center justify-center border border-slate-100 relative z-10">
+          <img
+            src="img/osca_logo.png"
+            alt="OSCA Logo"
+            className="w-16 h-16 object-contain animate-pulse"
+          />
+        </div>
+        {/* Spinning ring */}
+        <div className="absolute inset-[-8px] border-4 border-blue-900/5 rounded-[2.5rem]"></div>
+        <div className="absolute inset-[-8px] border-4 border-transparent border-t-blue-900 rounded-[2.5rem] animate-spin"></div>
+      </div>
+
+      <div className="text-center space-y-2">
+        <h2 className="text-slate-900 font-black text-xl tracking-tight">OSCA Pagsanjan</h2>
+        <div className="flex items-center justify-center gap-3">
+          <div className="flex gap-1">
+            <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+            <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+            <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
 const App: React.FC = () => {
   const { user: currentUser, loading, logout, isAuthenticated, checkAuth } = useAuth();
-  const [currentView, setCurrentView] = useState<ViewType>(ViewType.DASHBOARD);
+  const [splashPhase, setSplashPhase] = useState<'visible' | 'exiting' | 'hidden'>(
+    loading ? 'visible' : 'hidden'
+  );
 
-  // Resolve the view actually rendered. `currentView` starts as DASHBOARD and
-  // the role effect below runs after the first render, so without this guard a
-  // senior login briefly mounts the admin Dashboard and triggers 403s.
-  const effectiveView =
-    currentUser?.role === 'Senior' && !SENIOR_ALLOWED_VIEWS.includes(currentView)
-      ? ViewType.USER_DASHBOARD
-      : currentView;
-  const [reportSection, setReportSection] = useState<ReportSection | null>(null);
+  useEffect(() => {
+    if (loading) {
+      setSplashPhase('visible');
+      return;
+    }
+
+    if (splashPhase !== 'visible') return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      setSplashPhase('hidden');
+      return;
+    }
+
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setSplashPhase('exiting');
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [loading, splashPhase]);
+
+  useEffect(() => {
+    if (splashPhase !== 'exiting') return;
+    const timer = window.setTimeout(() => setSplashPhase('hidden'), 420);
+    return () => window.clearTimeout(timer);
+  }, [splashPhase]);
+  const initialRouteRef = useRef(parseHashRoute(window.location.hash));
+  const [currentView, setCurrentView] = useState<ViewType>(
+    () => initialRouteRef.current?.view ?? ViewType.DASHBOARD
+  );
+  const [reportSection, setReportSection] = useState<ReportSection | null>(
+    () => initialRouteRef.current?.reportSection ?? null
+  );
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(
+    () => initialRouteRef.current?.memberId ?? null
+  );
+
+  // Resolve the view actually rendered based on role so unauthorized hashes or
+  // initial default state never mount restricted views or fire 403 requests.
+  const effectiveView = resolveAuthorizedView(currentView, currentUser);
 
   // Track the rendered view so no-op navigations don't trigger a transition.
   const effectiveViewRef = useRef(effectiveView);
   useEffect(() => {
     effectiveViewRef.current = effectiveView;
   }, [effectiveView]);
+
+  const syncUrlHash = useCallback(
+    (
+      view: ViewType,
+      options?: { reportSection?: ReportSection | null; memberId?: string | null; replace?: boolean }
+    ) => {
+      const targetHash = buildHashRoute({
+        view,
+        reportSection: options?.reportSection,
+        memberId: options?.memberId,
+      });
+      if (window.location.hash === targetHash) return;
+      if (options?.replace) {
+        window.history.replaceState(null, '', targetHash);
+      } else {
+        window.history.pushState(null, '', targetHash);
+      }
+    },
+    []
+  );
 
   // The kept-alive dashboard is revalidated through this handle after a
   // transition, so fresh data never re-renders charts mid-crossfade.
@@ -90,22 +193,62 @@ const App: React.FC = () => {
     }
   }, [effectiveView]);
 
-  const changeView = useCallback((view: ViewType) => {
-    if (view === effectiveViewRef.current) return;
-    effectiveViewRef.current = view;
-    setCurrentView(view);
-  }, []);
+  const changeView = useCallback(
+    (
+      view: ViewType,
+      options?: { reportSection?: ReportSection | null; memberId?: string | null; replace?: boolean }
+    ) => {
+      const authorized = resolveAuthorizedView(view, currentUser);
+      const nextReportSection =
+        authorized === ViewType.FINAL_REPORT ? (options?.reportSection ?? null) : null;
+      const nextMemberId =
+        authorized === ViewType.MEMBER_REGISTRY ? (options?.memberId ?? null) : null;
+
+      setReportSection(nextReportSection);
+      setSelectedMemberId(nextMemberId);
+
+      if (currentUser) {
+        syncUrlHash(authorized, {
+          reportSection: nextReportSection,
+          memberId: nextMemberId,
+          replace: options?.replace,
+        });
+      }
+
+      if (authorized === effectiveViewRef.current) return;
+      effectiveViewRef.current = authorized;
+      setCurrentView(authorized);
+    },
+    [currentUser, syncUrlHash]
+  );
 
   // Stable props let <MemoDashboard> skip re-rendering when App re-renders for
-  // an unrelated view change. Both handlers are already stable.
+  // an unrelated view change.
   const handleDashboardNavigate = useCallback(
     (view: ViewType, targetSection?: ReportSection) => {
-      if (view === ViewType.FINAL_REPORT && targetSection) {
-        setReportSection(targetSection);
-      }
-      changeView(view);
+      changeView(view, {
+        reportSection: view === ViewType.FINAL_REPORT ? targetSection ?? null : null,
+      });
     },
     [changeView]
+  );
+
+  const handleReportSectionChange = useCallback(
+    (section: ReportSection) => {
+      setReportSection(section);
+      syncUrlHash(ViewType.FINAL_REPORT, { reportSection: section, replace: true });
+    },
+    [syncUrlHash]
+  );
+
+  const handleMemberModalChange = useCallback(
+    (memberId: string | null) => {
+      setSelectedMemberId(memberId);
+      if (effectiveViewRef.current === ViewType.MEMBER_REGISTRY) {
+        syncUrlHash(ViewType.MEMBER_REGISTRY, { memberId, replace: true });
+      }
+    },
+    [syncUrlHash]
   );
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -184,66 +327,75 @@ const App: React.FC = () => {
 
 
 
-  // Determine initial view based on role
+  // Resolve initial view from URL hash (preserving deep links across refresh /
+  // new tabs) or fall back to the role's default landing view.
+  const lastAuthUserKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (currentUser) {
-      if (currentUser.role === 'Senior') {
-        changeView(ViewType.USER_DASHBOARD);
-      } else if (currentUser.email === 'print@osca.gov.ph') {
-        changeView(ViewType.BATCH_PRINT);
-      } else {
-        changeView(ViewType.DASHBOARD);
-      }
+    if (!currentUser) {
+      lastAuthUserKeyRef.current = null;
+      return;
+    }
+
+    const userKey = `${currentUser.role}:${currentUser.id}`;
+    if (lastAuthUserKeyRef.current === userKey) return;
+    lastAuthUserKeyRef.current = userKey;
+
+    const parsed = parseHashRoute(window.location.hash);
+    if (parsed) {
+      const authorized = resolveAuthorizedView(parsed.view, currentUser);
+      const keepParams = authorized === parsed.view;
+      changeView(authorized, {
+        reportSection: keepParams ? parsed.reportSection ?? null : null,
+        memberId: keepParams ? parsed.memberId ?? null : null,
+        replace: true,
+      });
+    } else {
+      changeView(getDefaultViewForUser(currentUser), { replace: true });
     }
   }, [currentUser, changeView]);
+
+  // Sync browser Back/Forward navigation and manual URL hash edits
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const handleHashChange = () => {
+      const parsed = parseHashRoute(window.location.hash);
+      if (!parsed) return;
+      const authorized = resolveAuthorizedView(parsed.view, currentUser);
+      const keepParams = authorized === parsed.view;
+      setReportSection(keepParams ? parsed.reportSection ?? null : null);
+      setSelectedMemberId(keepParams ? parsed.memberId ?? null : null);
+      effectiveViewRef.current = authorized;
+      setCurrentView(authorized);
+      if (!keepParams) {
+        syncUrlHash(authorized, { replace: true });
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [currentUser, syncUrlHash]);
 
   const requestLogout = () => {
     setIsLogoutConfirmOpen(true);
   };
 
   const confirmLogout = async () => {
+    clearAddMemberDrafts();
     await logout();
     setIsRegistering(false);
     setIsLogoutConfirmOpen(false);
+    setReportSection(null);
+    setSelectedMemberId(null);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
 
   // Show loading screen while verifying session or performing auth operations
   if (loading) {
-    return (
-      <div className="h-screen w-full flex flex-col items-center justify-center bg-slate-50 relative overflow-hidden">
-        {/* Background elements */}
-        <div className="absolute inset-0 z-0 opacity-30">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(191,219,254,0.85),transparent_50%),radial-gradient(circle_at_bottom_right,rgba(254,243,199,0.85),transparent_50%)]"></div>
-        </div>
-
-        <div className="relative z-10 flex flex-col items-center">
-          <div className="relative mb-8">
-            <div className="w-24 h-24 bg-white rounded-[2rem] shadow-2xl shadow-blue-900/10 flex items-center justify-center border border-slate-100 relative z-10">
-              <img 
-                src="img/osca_logo.png" 
-                alt="OSCA Logo" 
-                className="w-16 h-16 object-contain animate-pulse"
-              />
-            </div>
-            {/* Spinning ring */}
-            <div className="absolute inset-[-8px] border-4 border-blue-900/5 rounded-[2.5rem]"></div>
-            <div className="absolute inset-[-8px] border-4 border-transparent border-t-blue-900 rounded-[2.5rem] animate-spin"></div>
-          </div>
-          
-          <div className="text-center space-y-2">
-            <h2 className="text-slate-900 font-black text-xl tracking-tight">OSCA Pagsanjan</h2>
-            <div className="flex items-center justify-center gap-3">
-               <div className="flex gap-1">
-                  <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                  <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                  <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce"></div>
-               </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <BootSplash exiting={false} />;
   }
+
+  const splashOverlay = splashPhase !== 'hidden' ? <BootSplash exiting={splashPhase === 'exiting'} /> : null;
 
   const renderDashboard = () => {
     // Seniors must never mount the admin dashboard (it fires admin-only
@@ -282,7 +434,15 @@ const App: React.FC = () => {
           }} 
         />;
       case ViewType.MEMBER_REGISTRY:
-        return <MemberRegistry currentUser={currentUser} notify={notify} setView={changeView} />;
+        return (
+          <MemberRegistry
+            currentUser={currentUser}
+            notify={notify}
+            setView={changeView}
+            initialMemberId={selectedMemberId}
+            onMemberModalChange={handleMemberModalChange}
+          />
+        );
       case ViewType.AVAILABLE_IDS:
         return <AvailableIdsView notify={notify} />;
       case ViewType.ACCOUNT:
@@ -295,6 +455,7 @@ const App: React.FC = () => {
             notify={notify}
             setGlobalLoading={setIsGeneratingReport}
             initialSection={reportSection ?? undefined}
+            onSectionChange={handleReportSectionChange}
           />
         );
       case ViewType.BACKUP:
@@ -320,10 +481,10 @@ const App: React.FC = () => {
 
 
   const navigateToView = (view: ViewType) => {
-    if (view !== ViewType.FINAL_REPORT) {
-      setReportSection(null);
-    }
-    changeView(view);
+    changeView(view, {
+      reportSection: view === ViewType.FINAL_REPORT ? reportSection : null,
+      memberId: null,
+    });
   };
 
   // If not logged in and registering, show Public Registration View
@@ -607,84 +768,91 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen bg-systemGray-50 overflow-hidden text-slate-900 relative">
-      <Toast 
-        message={toast.message} 
-        type={toast.type} 
-        isVisible={toast.show} 
-        onClose={closeToast} 
-      />
-
-      {/* Mobile Backdrop */}
-      {isSidebarOpen && (
-        <div 
-          className="fixed inset-0 bg-black/50 z-40 md:hidden animate-in fade-in"
-          onClick={() => setIsSidebarOpen(false)}
+    <BackgroundTasksProvider currentUser={currentUser} notify={notify}>
+      <div className="flex h-screen bg-systemGray-50 overflow-hidden text-slate-900 relative">
+        <Toast 
+          message={toast.message} 
+          type={toast.type} 
+          isVisible={toast.show} 
+          onClose={closeToast} 
         />
-      )}
 
-      <Sidebar 
-        currentView={effectiveView} 
-        setView={(view) => {
-          navigateToView(view);
-          if (window.innerWidth < 768) setIsSidebarOpen(false); // Close sidebar on mobile select
-        }} 
-        isOpen={isSidebarOpen}
-        toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-        currentUser={currentUser}
-      />
-      
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <Header 
-          viewTitle={effectiveView.replace(/USER_/g, '').replace(/_/g, ' ')} 
+        {/* Mobile Backdrop */}
+        {isSidebarOpen && (
+          <div 
+            className="fixed inset-0 bg-black/50 z-40 md:hidden animate-in fade-in"
+            onClick={() => setIsSidebarOpen(false)}
+          />
+        )}
+
+        <Sidebar 
+          currentView={effectiveView} 
+          setView={(view) => {
+            navigateToView(view);
+            if (window.innerWidth < 768) setIsSidebarOpen(false); // Close sidebar on mobile select
+          }} 
+          isOpen={isSidebarOpen}
           toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
           currentUser={currentUser}
-          onLogout={requestLogout}
-          setView={navigateToView}
-          onSelectSenior={(senior) => {
-            navigateToView(ViewType.MEMBER_REGISTRY);
-            // Dispatch custom event with a short delay so MemberRegistry can pick it up after mount
-            setTimeout(() => {
-              window.dispatchEvent(new CustomEvent('header-search-senior', { detail: senior }));
-            }, 150);
-          }}
         />
         
-        <main ref={mainRef} className="flex-1 overflow-y-auto print:overflow-visible p-4 md:p-6 lg:p-8 no-scrollbar">
-            <div className="max-w-7xl mx-auto app-view" key={effectiveView}>
-              {effectiveView === ViewType.DASHBOARD && currentUser && currentUser.role !== 'Senior'
-                ? renderDashboard()
-                : renderView()}
-            </div>
-        </main>
-      </div>
+        <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+          <Header 
+            viewTitle={effectiveView.replace(/USER_/g, '').replace(/_/g, ' ')} 
+            toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+            currentUser={currentUser}
+            onLogout={requestLogout}
+            setView={navigateToView}
+            onSelectSenior={(senior) => {
+              const memberId = senior?.id ? String(senior.id) : null;
+              changeView(ViewType.MEMBER_REGISTRY, { memberId });
+              // Dispatch custom event with a short delay so MemberRegistry can filter list
+              setTimeout(() => {
+                window.dispatchEvent(new CustomEvent('header-search-senior', { detail: senior }));
+              }, 150);
+            }}
+          />
+          
+          <main ref={mainRef} className="flex-1 overflow-y-auto print:overflow-visible p-4 md:p-6 lg:p-8 no-scrollbar">
+              <div className="max-w-7xl mx-auto app-view" key={effectiveView}>
+                {effectiveView === ViewType.DASHBOARD && currentUser && currentUser.role !== 'Senior'
+                  ? renderDashboard()
+                  : renderView()}
+              </div>
+          </main>
+        </div>
 
-      {/* Logout Confirmation Modal - Rendered at App level to cover Sidebar */}
-      <ConfirmModal
-        isOpen={isLogoutConfirmOpen}
-        title="Confirm Logout"
-        message="Are you sure you want to log out of your account?"
-        variant="warning"
-        confirmLabel="Logout"
-        onConfirm={confirmLogout}
-        onCancel={() => setIsLogoutConfirmOpen(false)}
-      />
+        {/* Non-blocking Background Export & Backup Progress Tray */}
+        <BackgroundTaskBar />
 
-      {/* Global Report Generation Overlay */}
-      {isGeneratingReport && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/45 modal-backdrop-in">
-          <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center gap-4 modal-panel-in">
-            <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center">
-              <Clock className="w-8 h-8 text-blue-900 animate-spin" />
-            </div>
-            <div className="text-center">
-              <h3 className="text-xl font-black text-slate-800 tracking-tight">GENERATING REPORT</h3>
-              <p className="text-sm font-medium text-slate-500">Compiling statistics and masterlists...</p>
+        {/* Logout Confirmation Modal - Rendered at App level to cover Sidebar */}
+        <ConfirmModal
+          isOpen={isLogoutConfirmOpen}
+          title="Confirm Logout"
+          message="Are you sure you want to log out of your account?"
+          variant="warning"
+          confirmLabel="Logout"
+          onConfirm={confirmLogout}
+          onCancel={() => setIsLogoutConfirmOpen(false)}
+        />
+
+        {/* Global Report Generation Overlay (used only if synchronous fallback runs) */}
+        {isGeneratingReport && (
+          <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/45 modal-backdrop-in">
+            <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center gap-4 modal-panel-in">
+              <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center">
+                <Clock className="w-8 h-8 text-blue-900 animate-spin" />
+              </div>
+              <div className="text-center">
+                <h3 className="text-xl font-black text-slate-800 tracking-tight">GENERATING REPORT</h3>
+                <p className="text-sm font-medium text-slate-500">Compiling statistics and masterlists...</p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+        {splashOverlay}
+      </div>
+    </BackgroundTasksProvider>
   );
 };
 

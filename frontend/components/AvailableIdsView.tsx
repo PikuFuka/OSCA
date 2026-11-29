@@ -47,7 +47,7 @@ const formatVacancyDate = (value: string) => {
 const reasonKey = (reason: string) => reason.toLowerCase();
 
 const AvailableIdsSkeleton = () => (
-  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-h-[1280px]">
+  <div className="flex flex-col min-h-[520px]">
     <div className="flex flex-col gap-4 border-b border-slate-100 px-4 py-4 sm:px-6 md:flex-row md:items-center md:justify-between">
       <div className="flex items-center gap-3">
         <Skeleton.Rect className="h-10 w-10 rounded-xl" />
@@ -68,18 +68,18 @@ const AvailableIdsSkeleton = () => (
       <Skeleton.Text className="hidden h-3 w-24 sm:block" />
     </div>
 
-    <div className="overflow-x-auto no-scrollbar">
+    <div className="overflow-x-auto no-scrollbar flex-1">
       <table className="w-full min-w-[720px] text-left">
         <thead className="bg-slate-50/70">
           <tr className="text-[10px] font-bold tracking-widest text-slate-400 uppercase border-b border-slate-100">
-            <th className="px-4 sm:px-6 py-4">OSCA ID</th>
-            <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Reason of Vacancy</th>
-            <th className="px-4 sm:px-6 py-4">Past Holder</th>
-            <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Date of Vacancy</th>
+            <th className="px-4 sm:px-6 lg:px-8 py-4 sm:py-5"><Skeleton.Text className="w-16 h-3" /></th>
+            <th className="px-4 sm:px-6 lg:px-8 py-4 sm:py-5"><Skeleton.Text className="w-28 h-3" /></th>
+            <th className="px-4 sm:px-6 lg:px-8 py-4 sm:py-5"><Skeleton.Text className="w-24 h-3" /></th>
+            <th className="px-4 sm:px-6 lg:px-8 py-4 sm:py-5"><Skeleton.Text className="w-28 h-3" /></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-50">
-          {[...Array(PER_PAGE)].map((_, index) => (
+          {[...Array(8)].map((_, index) => (
             <tr key={index}>
               <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                 <div className="flex items-center gap-2">
@@ -282,12 +282,14 @@ const AvailableIdsView: React.FC<AvailableIdsViewProps> = ({ notify }) => {
         />
       </div>
 
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <TransitionWrapper
         isLoading={loading}
         animateContent={false}
+        subtleRise
         skeleton={<AvailableIdsSkeleton />}
       >
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[520px]">
+        <div className="flex flex-col min-h-[520px]">
           <div className="flex flex-col gap-4 border-b border-slate-100 px-4 py-4 sm:px-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-systemBlue/10 text-systemBlue shrink-0">
@@ -468,6 +470,7 @@ const AvailableIdsView: React.FC<AvailableIdsViewProps> = ({ notify }) => {
           )}
         </div>
       </TransitionWrapper>
+      </div>
     </div>
   );
 };

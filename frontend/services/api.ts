@@ -12,4 +12,5 @@ export { requestsAPI } from '../features/approvals/api/requestsApi';
 export { usersAPI } from '../features/accounts/api/usersApi';
 export { default as activityLogsAPI } from '../shared/api/activityLogsApi';
 export { default as backupAPI } from '../shared/api/backupApi';
+export { default as jobsAPI } from '../shared/api/jobsApi';
 export { reportsAPI } from '../features/reports/api/reportsApi';

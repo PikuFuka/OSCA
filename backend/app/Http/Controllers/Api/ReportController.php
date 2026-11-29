@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Exports\SeniorReport;
 use App\Http\Controllers\Controller;
+use App\Jobs\GenerateReportJob;
+use App\Models\BackgroundJob;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
@@ -47,24 +49,6 @@ class ReportController extends Controller
         $yearInt = ($year && $year !== 'All Years') ? (int) $year : null;
         $barangayStr = ($barangay && $barangay !== 'All Barangays') ? $barangay : null;
 
-        // Queueable path — Excel with 10k rows blocks PHP-FPM; dispatch to file queue (database driver)
-        if ($request->boolean('async') || $request->boolean('queue')) {
-            \App\Jobs\GenerateReportJob::dispatch(
-                $yearInt,
-                $barangayStr,
-                $request->user()->id,
-                $minAge,
-                $maxAge,
-                $category,
-                $search,
-                $status,
-                $sort,
-                $order,
-                $filtered
-            );
-            return response()->json(['queued'=>true,'message'=>'Report queued via file queue. Check storage/app/private/reports/ after queue:work.'], 202);
-        }
-
         $parts = ['Senior_Citizens_Report'];
         if ($barangayStr) {
             $parts[] = Str::slug($barangayStr, '_');
@@ -89,6 +73,43 @@ class ReportController extends Controller
         }
 
         $filename = implode('_', $parts) . '.xlsx';
+
+        // Non-blocking queue path — dispatches workbook generation to the queue worker
+        // and returns a trackable job record so the user can keep working.
+        if ($request->boolean('async') || $request->boolean('queue')) {
+            $scopeLabel = $barangayStr ?: 'All Barangays';
+            $job = BackgroundJob::create([
+                'user_id' => $request->user()->id,
+                'type' => BackgroundJob::TYPE_REPORT_EXPORT,
+                'label' => "Excel Report ({$scopeLabel})",
+                'status' => BackgroundJob::STATUS_QUEUED,
+                'progress' => 5,
+                'message' => 'Queued for background generation...',
+                'file_name' => $filename,
+            ]);
+
+            GenerateReportJob::dispatch(
+                $yearInt,
+                $barangayStr,
+                $request->user()->id,
+                $minAge,
+                $maxAge,
+                $category,
+                $search,
+                $status,
+                $sort,
+                $order,
+                $filtered,
+                $job->id,
+                $filename
+            );
+
+            return response()->json([
+                'queued' => true,
+                'job' => $job->fresh()->toApiArray(),
+                'message' => 'Report generation queued in the background.',
+            ], 202);
+        }
 
         $export = new SeniorReport(
             $yearInt,

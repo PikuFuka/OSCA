@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\SeniorController;
 use App\Http\Controllers\Api\RequestController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\BackgroundJobController;
 use App\Http\Controllers\Api\BackupController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\OscaIdVacancyController;
@@ -65,6 +66,12 @@ Route::middleware(['auth:sanctum', 'role:Admin,Staff'])->group(function () {
 
     // Reports
     Route::get('/reports/senior-citizens', [ReportController::class, 'seniorCitizens']);
+
+    // Non-blocking background jobs (exports & backups)
+    Route::get('/jobs', [BackgroundJobController::class, 'index']);
+    Route::get('/jobs/{id}', [BackgroundJobController::class, 'show']);
+    Route::get('/jobs/{id}/download', [BackgroundJobController::class, 'download']);
+    Route::delete('/jobs/{id}', [BackgroundJobController::class, 'destroy']);
 });
 
 // ----------------------------------------------------------------------

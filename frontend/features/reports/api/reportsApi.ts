@@ -1,4 +1,5 @@
 import { api, API_BASE_URL, getAuthToken } from '../../../core/api/client';
+import type { BackgroundJob } from '../../../shared/api/jobsApi';
 
 export interface SeniorCitizensReportDownload {
   blob: Blob;
@@ -66,6 +67,14 @@ export const reportsAPI = {
       blob: response.data as Blob,
       filename: filenameFromContentDisposition(response.headers?.['content-disposition']),
     };
+  },
+  queueSeniorCitizensReport: async (
+    params?: SeniorCitizensReportParams
+  ): Promise<BackgroundJob> => {
+    const response = await api.get('/reports/senior-citizens', {
+      params: { ...(params || {}), async: 1 },
+    });
+    return response.data?.job as BackgroundJob;
   },
 };
 

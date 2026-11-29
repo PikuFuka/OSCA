@@ -15,16 +15,19 @@ import {
 } from 'lucide-react';
 import { BARANGAYS } from '../types';
 import { seniorsAPI, reportsAPI } from '../services/api';
+import { useOptionalBackgroundTasks } from '../context/BackgroundTasksContext';
 import Skeleton from './Skeleton';
-import { ReportSkeleton } from './skeletons';
+import { ReportSkeleton, ReportTableSkeleton } from './skeletons';
 import { TableAvatar, CategoryPill, EmptyTableRow, TablePagination, scrollMainToTop } from './Table';
 interface ReportViewProps {
   notify: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
   setGlobalLoading?: (loading: boolean) => void;
   initialSection?: 'masterlist' | 'centenarians' | 'deceased' | 'newly-registered';
+  onSectionChange?: (section: 'masterlist' | 'centenarians' | 'deceased' | 'newly-registered') => void;
 }
 
-const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initialSection = 'masterlist' }) => {
+const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initialSection = 'masterlist', onSectionChange }) => {
+  const backgroundTasks = useOptionalBackgroundTasks();
   const [isExporting, setIsExporting] = useState(false);
   const [selectedBrgy, setSelectedBrgy] = useState('All Barangays');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
@@ -185,6 +188,28 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
   const handleExcelExport = async () => {
     if (isExporting) return;
 
+    const hasFilter = (selectedBrgy !== 'All Barangays') || (selectedCategory !== 'All Categories') || Boolean(debouncedAgeMin || ageMin) || Boolean(debouncedAgeMax || ageMax);
+    const params = {
+      barangay: selectedBrgy === 'All Barangays' ? undefined : selectedBrgy,
+      category: selectedCategory === 'All Categories' ? undefined : selectedCategory,
+      min_age: debouncedAgeMin || ageMin.trim() || undefined,
+      max_age: debouncedAgeMax || ageMax.trim() || undefined,
+      filtered: hasFilter,
+    };
+
+    // Non-blocking background queue when running inside App's BackgroundTasksProvider
+    if (backgroundTasks) {
+      setIsExporting(true);
+      try {
+        await backgroundTasks.startReportExport(params, selectedBrgy);
+      } catch {
+        // Error notification already handled by BackgroundTasksContext
+      } finally {
+        setIsExporting(false);
+      }
+      return;
+    }
+
     setIsExporting(true);
     if (setGlobalLoading) setGlobalLoading(true);
     notify('Preparing your Excel report. Please wait...', 'info');
@@ -193,14 +218,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
       // Wait for the entire workbook to arrive before dismissing the loading
       // overlay. A fixed timeout could hide the overlay while the server is
       // still generating the report.
-      const hasFilter = (selectedBrgy !== 'All Barangays') || (selectedCategory !== 'All Categories') || Boolean(debouncedAgeMin || ageMin) || Boolean(debouncedAgeMax || ageMax);
-      const { blob, filename } = await reportsAPI.downloadSeniorCitizensReport({
-        barangay: selectedBrgy === 'All Barangays' ? undefined : selectedBrgy,
-        category: selectedCategory === 'All Categories' ? undefined : selectedCategory,
-        min_age: debouncedAgeMin || ageMin.trim() || undefined,
-        max_age: debouncedAgeMax || ageMax.trim() || undefined,
-        filtered: hasFilter,
-      });
+      const { blob, filename } = await reportsAPI.downloadSeniorCitizensReport(params);
 
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -223,12 +241,21 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
     }
   };
 
+  const selectSection = (section: 'masterlist' | 'centenarians' | 'deceased' | 'newly-registered') => {
+    if (section !== activeSection) {
+      setLoading(true);
+    }
+    setActiveSection(section);
+    setStaticPage(1);
+    onSectionChange?.(section);
+  };
+
   const isInitialLoading = loading && !hasLoadedOnce;
 
   return (
     <TransitionWrapper isLoading={isInitialLoading} skeleton={<ReportSkeleton />} animateContent={false}>
       {!isInitialLoading && (
-        <div className="space-y-8 pb-12 relative stagger-sequence">
+        <div className="space-y-8 pb-12 relative">
           <div className="flex items-center justify-end gap-4 no-print">
             <button
               onClick={handleExcelExport}
@@ -247,7 +274,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
               <div className="top-0 z-10 w-fit max-w-full bg-white/95 rounded-xl border border-slate-200 p-2 inline-flex flex-wrap items-center gap-2 shadow-sm no-print">
                 <button
                   type="button"
-                  onClick={() => { setActiveSection('masterlist'); setStaticPage(1); }}
+                  onClick={() => selectSection('masterlist')}
                   className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors ${activeSection === 'masterlist'
                     ? 'bg-systemBlue text-white shadow-sm'
                     : 'bg-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800'
@@ -257,7 +284,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setActiveSection('centenarians'); setStaticPage(1); }}
+                  onClick={() => selectSection('centenarians')}
                   className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors ${activeSection === 'centenarians'
                     ? 'bg-purple-600 text-white shadow-sm'
                     : 'bg-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800'
@@ -267,7 +294,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setActiveSection('newly-registered'); setStaticPage(1); }}
+                  onClick={() => selectSection('newly-registered')}
                   className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors ${activeSection === 'newly-registered'
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'bg-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800'
@@ -277,7 +304,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setActiveSection('deceased'); setStaticPage(1); }}
+                  onClick={() => selectSection('deceased')}
                   className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors ${activeSection === 'deceased'
                     ? 'bg-slate-700 text-white shadow-sm'
                     : 'bg-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800'
@@ -287,7 +314,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                 </button>
               </div>
 
-              <div key={activeSection} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div key={activeSection}>
                 {activeSection === 'masterlist' && (
                   <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                     <div className="p-8 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-50/40">
@@ -372,6 +399,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                       </div>
                     </div>
 
+                    <TransitionWrapper isLoading={loading} animateContent={false} subtleRise skeleton={<ReportTableSkeleton />}>
                     <div className="overflow-x-auto overflow-y-clip">
                       <table className="w-full text-left">
                         <thead className="sticky top-0 z-[2] bg-slate-50 border-b border-slate-200">
@@ -421,17 +449,16 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                       </table>
                     </div>
 
-                    {!loading && (
-                      <TablePagination
-                        page={page}
-                        totalPages={totalPages}
-                        onPage={setPage}
-                        from={seniorsData.length ? (page - 1) * itemsPerPage + 1 : 0}
-                        to={(page - 1) * itemsPerPage + seniorsData.length}
-                        total={totalCount}
-                        noun="members"
-                      />
-                    )}
+                    <TablePagination
+                      page={page}
+                      totalPages={totalPages}
+                      onPage={setPage}
+                      from={seniorsData.length ? (page - 1) * itemsPerPage + 1 : 0}
+                      to={(page - 1) * itemsPerPage + seniorsData.length}
+                      total={totalCount}
+                      noun="members"
+                    />
+                    </TransitionWrapper>
                   </div>
                 )}
 
@@ -466,6 +493,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                       </div>
                     </div>
 
+                    <TransitionWrapper isLoading={loading} animateContent={false} subtleRise skeleton={<ReportTableSkeleton />}>
                     <div className="overflow-x-auto overflow-y-clip">
                       <table className="w-full text-left">
                         <thead className="sticky top-0 z-[2] bg-slate-50 border-b border-slate-200">
@@ -513,17 +541,16 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                       </table>
                     </div>
 
-                    {!loading && (
-                      <TablePagination
-                        page={staticPage}
-                        totalPages={Math.max(1, Math.ceil(centenariansData.length / itemsPerPage))}
-                        onPage={setStaticPage}
-                        from={(staticPage - 1) * itemsPerPage + 1}
-                        to={Math.min(staticPage * itemsPerPage, centenariansData.length)}
-                        total={centenariansData.length}
-                        noun="centenarians"
-                      />
-                    )}
+                    <TablePagination
+                      page={staticPage}
+                      totalPages={Math.max(1, Math.ceil(centenariansData.length / itemsPerPage))}
+                      onPage={setStaticPage}
+                      from={(staticPage - 1) * itemsPerPage + 1}
+                      to={Math.min(staticPage * itemsPerPage, centenariansData.length)}
+                      total={centenariansData.length}
+                      noun="centenarians"
+                    />
+                    </TransitionWrapper>
                   </div>
                 )}
 
@@ -558,6 +585,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                       </div>
                     </div>
 
+                    <TransitionWrapper isLoading={loading} animateContent={false} subtleRise skeleton={<ReportTableSkeleton />}>
                     <div className="overflow-x-auto overflow-y-clip">
                       <table className="w-full text-left">
                         <thead className="sticky top-0 z-[2] bg-slate-50 border-b border-slate-200">
@@ -605,17 +633,16 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                       </table>
                     </div>
 
-                    {!loading && (
-                      <TablePagination
-                        page={staticPage}
-                        totalPages={Math.max(1, Math.ceil(deceasedData.length / itemsPerPage))}
-                        onPage={setStaticPage}
-                        from={(staticPage - 1) * itemsPerPage + 1}
-                        to={Math.min(staticPage * itemsPerPage, deceasedData.length)}
-                        total={deceasedData.length}
-                        noun="seniors"
-                      />
-                    )}
+                    <TablePagination
+                      page={staticPage}
+                      totalPages={Math.max(1, Math.ceil(deceasedData.length / itemsPerPage))}
+                      onPage={setStaticPage}
+                      from={(staticPage - 1) * itemsPerPage + 1}
+                      to={Math.min(staticPage * itemsPerPage, deceasedData.length)}
+                      total={deceasedData.length}
+                      noun="seniors"
+                    />
+                    </TransitionWrapper>
                   </div>
                 )}
 
@@ -658,6 +685,7 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                       </div>
                     </div>
 
+                    <TransitionWrapper isLoading={loading} animateContent={false} subtleRise skeleton={<ReportTableSkeleton />}>
                     <div className="overflow-x-auto overflow-y-clip print:hidden">
                       <table className="w-full text-left">
                         <thead className="sticky top-0 z-[2] print:static bg-slate-50 border-b border-slate-200">
@@ -705,19 +733,18 @@ const ReportView: React.FC<ReportViewProps> = ({ notify, setGlobalLoading, initi
                       </table>
                     </div>
 
-                    {!loading && (
-                      <div className="print:hidden">
-                        <TablePagination
-                          page={staticPage}
-                          totalPages={Math.max(1, Math.ceil(newlyRegisteredData.length / itemsPerPage))}
-                          onPage={setStaticPage}
-                          from={(staticPage - 1) * itemsPerPage + 1}
-                          to={Math.min(staticPage * itemsPerPage, newlyRegisteredData.length)}
-                          total={newlyRegisteredData.length}
-                          noun="seniors"
-                        />
-                      </div>
-                    )}
+                    <div className="print:hidden">
+                      <TablePagination
+                        page={staticPage}
+                        totalPages={Math.max(1, Math.ceil(newlyRegisteredData.length / itemsPerPage))}
+                        onPage={setStaticPage}
+                        from={(staticPage - 1) * itemsPerPage + 1}
+                        to={Math.min(staticPage * itemsPerPage, newlyRegisteredData.length)}
+                        total={newlyRegisteredData.length}
+                        noun="seniors"
+                      />
+                    </div>
+                    </TransitionWrapper>
 
                     {/* Print-only report: portaled to <body> so no screen-layout
                   ancestor (max-width, padding, overflow) can shrink or clip it.

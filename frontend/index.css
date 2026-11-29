@@ -124,10 +124,10 @@
 
   /*
    * Routed view container. Only the main content area enters, so header/sidebar stay rock-steady.
-   * Pure opacity + translate3d (no scale3d) prevents viewport-wide bitmap re-rasterization.
+   * Pure opacity + subtle translate3d keeps view switches crisp and GPU-composited at 60/120fps.
    */
   .app-view {
-    animation: appViewEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: appViewEnter 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
   }
 
   /* Shared one-by-one entrance for small card grids. */
@@ -195,7 +195,7 @@
 
   /* Table rows use pure opacity wave to avoid simultaneous GPU transform layers on load/scroll. */
   tbody.stagger-sequence>tr {
-    animation: smoothFadeIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: smoothFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   tbody.stagger-sequence>tr:nth-child(1) {
@@ -203,31 +203,31 @@
   }
 
   tbody.stagger-sequence>tr:nth-child(2) {
-    animation-delay: 18ms;
+    animation-delay: 8ms;
   }
 
   tbody.stagger-sequence>tr:nth-child(3) {
-    animation-delay: 36ms;
+    animation-delay: 16ms;
   }
 
   tbody.stagger-sequence>tr:nth-child(4) {
-    animation-delay: 54ms;
+    animation-delay: 24ms;
   }
 
   tbody.stagger-sequence>tr:nth-child(5) {
-    animation-delay: 72ms;
+    animation-delay: 32ms;
   }
 
   tbody.stagger-sequence>tr:nth-child(6) {
-    animation-delay: 90ms;
+    animation-delay: 40ms;
   }
 
   tbody.stagger-sequence>tr:nth-child(7) {
-    animation-delay: 108ms;
+    animation-delay: 48ms;
   }
 
   tbody.stagger-sequence>tr:nth-child(n + 8) {
-    animation-delay: 120ms;
+    animation-delay: 56ms;
   }
 
   .content-ready {
@@ -242,13 +242,13 @@
     will-change: transform;
     background: linear-gradient(100deg,
         rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0) 20%,
-        rgba(255, 255, 255, 0.35) 45%,
-        rgba(255, 255, 255, 0.7) 50%,
-        rgba(255, 255, 255, 0.35) 55%,
-        rgba(255, 255, 255, 0) 80%,
+        rgba(255, 255, 255, 0) 24%,
+        rgba(255, 255, 255, 0.28) 40%,
+        rgba(255, 255, 255, 0.54) 50%,
+        rgba(255, 255, 255, 0.28) 60%,
+        rgba(255, 255, 255, 0) 76%,
         rgba(255, 255, 255, 0) 100%);
-    animation: skeletonWave 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    animation: skeletonWave 1.75s linear infinite;
     pointer-events: none;
   }
 
@@ -433,7 +433,7 @@ main::-webkit-scrollbar-thumb:hover {
 @keyframes appViewEnter {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 6px, 0);
   }
 
   to {
@@ -512,27 +512,11 @@ main::-webkit-scrollbar-thumb:hover {
 
 /* Pure-opacity vertical cascade for heavy SVG/chart containers so Recharts draws stay crisp */
 .stagger-fade>* {
-  animation: smoothFadeIn 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: smoothFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .stagger-fade>*:nth-child(1) {
   animation-delay: 0ms;
-}
-
-.stagger-fade>*:nth-child(2) {
-  animation-delay: 45ms;
-}
-
-.stagger-fade>*:nth-child(3) {
-  animation-delay: 90ms;
-}
-
-.stagger-fade>*:nth-child(4) {
-  animation-delay: 135ms;
-}
-
-.stagger-fade>*:nth-child(n + 5) {
-  animation-delay: 165ms;
 }
 
 .stagger-fade>*:nth-child(2) {
@@ -608,9 +592,117 @@ main::-webkit-scrollbar-thumb:hover {
   --tw-enter-translate-x: 16px;
 }
 
-/* Data Reveal & Transition Utilities — GPU-only for smooth 60fps */
+/* Data Reveal & Transition Utilities — GPU-composited zero-dip crossfade */
+.transition-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.transition-skeleton-layer {
+  width: 100%;
+}
+
+.transition-skeleton-layer--active {
+  position: relative;
+  opacity: 1;
+}
+
+.transition-skeleton-layer--enter {
+  animation: smoothFadeIn 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.transition-skeleton-layer--preparing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 1;
+  will-change: opacity;
+}
+
+.transition-skeleton-layer--revealing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 440ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: opacity;
+}
+
+/* Quiet and flatten skeleton shimmer layers the moment content begins revealing
+   so the GPU composites one clean dissolving layer with zero shimmer streak. */
+.transition-skeleton-layer--preparing .skeleton-wave::after,
+.transition-skeleton-layer--revealing .skeleton-wave::after {
+  animation-play-state: paused;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  will-change: auto;
+}
+
+.transition-content-layer {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+}
+
+.transition-content-layer--preparing {
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* Hold child CSS animations at t=0 on frame 0 so they start in exact sync
+   with the GPU crossfade on frame 1 rather than burning frames hidden. */
+.transition-content-layer--preparing *,
+.transition-content-layer--preparing *::before,
+.transition-content-layer--preparing *::after {
+  animation-play-state: paused !important;
+}
+
+.transition-content-layer--preparing.transition-content-layer--rise {
+  transform: translate3d(0, 3px, 0);
+  will-change: opacity, transform;
+}
+
+.transition-content-layer--revealing {
+  opacity: 1;
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.transition-content-layer--revealing.transition-content-layer--rise {
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.transition-content-layer--ready {
+  opacity: 1;
+}
+
+.transition-content-layer--mount {
+  animation: smoothFadeIn 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* Initial auth splash dissolve */
+.app-splash-exit {
+  opacity: 0;
+  transition: opacity 380ms cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+}
+
 .transition-wrapper-skeleton {
-  animation: skeletonShellIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 1;
+}
+
+.transition-skeleton-fade-out {
+  animation: skeletonCrossfadeOut 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .transition-fade-out {
@@ -618,12 +710,11 @@ main::-webkit-scrollbar-thumb:hover {
 }
 
 .transition-fade-in {
-  animation: smoothFadeInScale 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: smoothFadeIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Softer handoff when content provides its own sequencing (stagger). */
 .transition-content-soft {
-  animation: contentRevealSoft 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: contentRevealSoft 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Modal entrance: backdrop settles first, panel lifts in quickly.
@@ -725,9 +816,28 @@ main::-webkit-scrollbar-thumb:hover {
   contain: layout style;
 }
 
+.dashboard-chart-card {
+  transition: box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease;
+}
+
+.dashboard-chart-card:hover {
+  border-color: rgb(203 213 225);
+  box-shadow: 0 10px 28px -14px rgba(15, 23, 42, 0.14);
+}
+
 .dashboard-gender-bar {
   transform-origin: left center;
-  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 800ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes skeletonCrossfadeOut {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
 }
 
 @keyframes smoothFadeOut {
@@ -777,12 +887,10 @@ main::-webkit-scrollbar-thumb:hover {
 @keyframes contentRevealSoft {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
   }
 
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -902,6 +1010,9 @@ main::-webkit-scrollbar-thumb:hover {
   .search-row-in,
   .search-clear-in,
   .transition-wrapper-skeleton,
+  .transition-skeleton-layer--enter,
+  .transition-content-layer--mount,
+  .transition-skeleton-fade-out,
   .transition-fade-out,
   .transition-fade-in,
   .transition-content-soft,
@@ -923,6 +1034,7 @@ main::-webkit-scrollbar-thumb:hover {
   .toast-exit,
   .toast-progress-bar,
   .chart-reveal,
+  .dashboard-chart-card,
   .dashboard-gender-bar {
     animation: none;
   }
@@ -932,6 +1044,10 @@ main::-webkit-scrollbar-thumb:hover {
     opacity: 0;
   }
 
+  .transition-wrapper,
+  .transition-skeleton-layer--revealing,
+  .transition-content-layer--revealing,
+  .app-splash-exit,
   .dashboard-gender-bar,
   .id-card-flip-stage {
     transition: none !important;

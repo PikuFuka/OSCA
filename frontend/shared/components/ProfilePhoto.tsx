@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { authedUrl } from '../../core/api/client';
 
 const initialsOf = (name?: string): string => {
@@ -30,6 +30,15 @@ type ProfilePhotoProps = {
 export const ProfilePhoto = ({ src, name = '', alt, className = 'w-full h-full object-cover', eager = false, fallback }: ProfilePhotoProps) => {
   const [failed, setFailed] = useState(false);
   const url = authedUrl(src);
+  const isDataUrl = Boolean(url?.startsWith('data:'));
+  const [loaded, setLoaded] = useState(isDataUrl);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    setFailed(false);
+    const img = imgRef.current;
+    setLoaded(isDataUrl || Boolean(img && img.complete && img.naturalWidth > 0));
+  }, [url, isDataUrl]);
 
   if (!url || failed) {
     if (fallback) return <>{fallback}</>;
@@ -46,11 +55,13 @@ export const ProfilePhoto = ({ src, name = '', alt, className = 'w-full h-full o
 
   return (
     <img
+      ref={imgRef}
       src={url}
       alt={alt ?? name}
       loading={eager ? 'eager' : 'lazy'}
+      onLoad={() => setLoaded(true)}
       onError={() => setFailed(true)}
-      className={className}
+      className={`${className} transition-opacity duration-300 ease-out print:opacity-100 ${loaded ? 'opacity-100' : 'opacity-0'}`}
     />
   );
 };

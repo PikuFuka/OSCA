@@ -5,6 +5,7 @@ import { SeniorCitizen } from '../types';
 import ConfirmModal from './ConfirmModal';
 import TransitionWrapper from './TransitionWrapper';
 import Skeleton from './Skeleton';
+import { TablePaginationSkeleton } from './skeletons';
 import {
   TableHeadCell,
   TableAvatar,
@@ -21,43 +22,48 @@ interface ArchiveViewProps {
 
 const ArchiveSkeleton = () => {
   return (
-    <table className="w-full text-left">
-      <thead className="bg-slate-50/70">
-        <tr className="text-[10px] font-bold tracking-widest text-slate-400 uppercase border-b border-slate-100">
-          <th className="px-8 py-5">Member Profile</th>
-          <th className="px-8 py-5">Age / Gender</th>
-          <th className="px-8 py-5">Barangay</th>
-          <th className="px-8 py-5">Status</th>
-          <th className="px-8 py-5 text-right">Actions</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-slate-50">
-        {[...Array(15)].map((_, i) => (
-          <tr key={i}>
-            <td className="px-8 py-4">
-              <div className="flex items-center gap-3">
-                <Skeleton.Rect className="w-10 h-10 rounded-xl shrink-0" />
-                <div className="flex flex-col gap-1">
-                  <Skeleton.Text className="w-40 h-4" />
-                  <Skeleton.Text className="w-20 h-3" />
-                </div>
-              </div>
-            </td>
-            <td className="px-8 py-4">
-              <div className="flex flex-col gap-1">
-                <Skeleton.Text className="w-16 h-4" />
-                <Skeleton.Text className="w-12 h-3" />
-              </div>
-            </td>
-            <td className="px-8 py-4"><Skeleton.Text className="w-24 h-4" /></td>
-            <td className="px-8 py-4"><Skeleton.Rect className="w-24 h-6 rounded-lg" /></td>
-            <td className="px-8 py-4 text-right">
-              <Skeleton.Rect className="w-10 h-10 rounded-xl ml-auto" />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <div className="overflow-x-auto border-t border-slate-50">
+        <table className="w-full text-left">
+          <thead className="bg-slate-50/70">
+            <tr className="text-[10px] font-bold tracking-widest text-slate-400 uppercase border-b border-slate-100">
+              <th className="px-8 py-5">Member Profile</th>
+              <th className="px-8 py-5">Age / Gender</th>
+              <th className="px-8 py-5">Barangay</th>
+              <th className="px-8 py-5">Status</th>
+              <th className="px-8 py-5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50">
+            {[...Array(8)].map((_, i) => (
+              <tr key={i}>
+                <td className="px-8 py-4">
+                  <div className="flex items-center gap-3">
+                    <Skeleton.Rect className="w-10 h-10 rounded-xl shrink-0" />
+                    <div className="flex flex-col gap-1">
+                      <Skeleton.Text className="w-40 h-4" />
+                      <Skeleton.Text className="w-20 h-3" />
+                    </div>
+                  </div>
+                </td>
+                <td className="px-8 py-4">
+                  <div className="flex flex-col gap-1">
+                    <Skeleton.Text className="w-16 h-4" />
+                    <Skeleton.Text className="w-12 h-3" />
+                  </div>
+                </td>
+                <td className="px-8 py-4"><Skeleton.Text className="w-24 h-4" /></td>
+                <td className="px-8 py-4"><Skeleton.Rect className="w-24 h-6 rounded-lg" /></td>
+                <td className="px-8 py-4 text-right">
+                  <Skeleton.Rect className="w-10 h-10 rounded-xl ml-auto" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <TablePaginationSkeleton />
+    </>
   );
 };
 
@@ -166,13 +172,6 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
         </div>
       )}
 
-      <TransitionWrapper isLoading={loading} animateContent={false} skeleton={
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-          <div className="overflow-x-auto border-t border-slate-50">
-            <ArchiveSkeleton />
-          </div>
-        </div>
-      }>
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
         <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 bg-slate-200/50 p-1.5 rounded-xl border border-slate-200">
@@ -191,8 +190,8 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
           </div>
         </div>
 
+        <TransitionWrapper isLoading={loading} animateContent={false} subtleRise skeleton={<ArchiveSkeleton />}>
         <div className="overflow-x-auto overflow-y-clip border-t border-slate-50">
-          {!loading && (
             <table className="w-full text-left">
               <thead className="bg-slate-50/70">
                 <tr className="border-b border-slate-100">
@@ -257,11 +256,9 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
                 )}
               </tbody>
             </table>
-            )}
         </div>
 
-        {!loading && (
-          <TablePagination
+        <TablePagination
             page={page}
             totalPages={Math.max(1, Math.ceil(filteredData.length / archivePerPage))}
             onPage={setPage}
@@ -270,9 +267,8 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
             total={filteredData.length}
             noun="records"
           />
-        )}
+        </TransitionWrapper>
       </div>
-      </TransitionWrapper>
 
       {/* Confirm Action Modal */}
       <ConfirmModal

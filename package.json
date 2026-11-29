@@ -3,11 +3,14 @@
   "version": "1.0.0",
   "description": "Root package to run OSCA backend and frontend",
   "scripts": {
-  "mysql": "node scripts/mysql-start.cjs",
+    "mysql": "node scripts/mysql-start.cjs",
     "backend": "cd backend && php artisan serve",
+    "queue": "node scripts/queue-start.cjs",
     "frontend": "npm run dev --prefix frontend",
-    "dev": "concurrently \"npm run mysql\" \"npm run backend\" \"npm run frontend\"",
+    "dev": "concurrently \"npm run mysql\" \"npm run backend\" \"npm run queue\" \"npm run frontend\"",
     "build:frontend": "npm run build --prefix frontend",
+    "apache:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/apache-setup.ps1",
+    "serve:lan": "powershell -NoProfile -ExecutionPolicy Bypass -File APP/start-lan.ps1",
     "deploy:apache": "npm run build:frontend"
   },
   "devDependencies": {

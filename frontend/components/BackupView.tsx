@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Upload, AlertTriangle, CheckCircle2, RefreshCw, FileDown, FileUp, ShieldCheck, LogOut, Calendar, Archive as ArchiveIcon } from 'lucide-react';
 import { backupAPI } from '../services/api';
+import { useOptionalBackgroundTasks } from '../context/BackgroundTasksContext';
 import { clearCache } from '../core/api/cache';
 import ConfirmModal from './ConfirmModal';
 import ArchiveView from './ArchiveView';
@@ -53,6 +54,7 @@ const BackupClock: React.FC = React.memo(() => {
 });
 
 const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backup' }) => {
+  const backgroundTasks = useOptionalBackgroundTasks();
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -66,6 +68,20 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
   }, [initialSection]);
 
   const handleExport = async () => {
+    if (isExporting) return;
+
+    if (backgroundTasks) {
+      setIsExporting(true);
+      try {
+        await backgroundTasks.startBackupExport();
+      } catch {
+        // Error toast already shown by BackgroundTasksContext
+      } finally {
+        setIsExporting(false);
+      }
+      return;
+    }
+
     setIsExporting(true);
     try {
       const blob = await backupAPI.exportDB();

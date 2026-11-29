@@ -267,16 +267,15 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
       </div>
 
       {/* Main Table Card — auto height to content */}
-      <TransitionWrapper isLoading={loading} animateContent={false} skeleton={
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <ApprovalSkeleton />
-          </div>
-        </div>
-      }>
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden transition-colors duration-200 ease-out">
+        <TransitionWrapper
+          isLoading={loading}
+          animateContent={false}
+          subtleRise
+          skeleton={<ApprovalSkeleton />}
+        >
         <div className="overflow-x-auto overflow-y-clip">
-          {!loading && filteredRequests.length > 0 ? (
+          {filteredRequests.length > 0 ? (
             <table className="w-full text-left">
               <thead className="bg-slate-50/70">
                 <tr className="border-b border-slate-100">
@@ -401,8 +400,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
         </div>
 
         {/* Pagination */}
-        {!loading && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/30">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/30">
             <ShowingText from={pagination.from} to={pagination.to} total={pagination.total} noun="requests" />
             <div className="flex items-center gap-1.5">
               <button
@@ -444,10 +442,9 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
               </button>
               <PageJump page={pagination.currentPage} totalPages={pagination.lastPage} onJump={setCurrentPage} />
             </div>
-          </div>
-        )}
+        </div>
+        </TransitionWrapper>
       </div>
-      </TransitionWrapper>
 
       {/* Detail Modal */}
       {selectedRequest && createPortal(

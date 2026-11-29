@@ -17,6 +17,7 @@ import TransitionWrapper from './TransitionWrapper';
 import Skeleton from './Skeleton';
 import { FormSkeleton } from './skeletons';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
+import { DRAFT_KEY_PREFIX } from '../utils/draftStorage';
 
 interface FormProps {
   onSuccess: () => void;
@@ -53,6 +54,29 @@ type UppercaseFormField =
   | 'communityTaxNumber'
   | 'issuedAt';
 
+const hasDraftContent = (data: {
+  oscaId: string;
+  lastName: string;
+  firstName: string;
+  middleName: string;
+  dateOfBirth: string;
+  streetAddress: string;
+  contactNumber: string;
+  emergencyName: string;
+  familyMembers: FamilyMember[];
+}): boolean =>
+  Boolean(
+    data.oscaId.trim() ||
+      data.lastName.trim() ||
+      data.firstName.trim() ||
+      data.middleName.trim() ||
+      data.dateOfBirth.trim() ||
+      data.streetAddress.trim() ||
+      data.contactNumber.trim() ||
+      data.emergencyName.trim() ||
+      data.familyMembers.length > 0
+  );
+
 const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, notify, setView }) => {
   const [mode, setMode] = useState<ApplicationMode>('selection');
   const [applicantType, setApplicantType] = useState<ApplicantType>('new');
@@ -61,6 +85,8 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
   const [isMatchFound, setIsMatchFound] = useState(false);
   const [loading, setLoading] = useState(false);
   const [initLoading, setInitLoading] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftHydratedRef = React.useRef(false);
   
   // Password visibility toggle
   const [showPassword, setShowPassword] = useState(false);
@@ -79,6 +105,28 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
 
   const isPublicUser = !currentUser;
   const isSeniorRole = currentUser?.role === 'Senior';
+  const draftStorageKey = `${DRAFT_KEY_PREFIX}${currentUser ? `${currentUser.role}_${currentUser.id}` : 'public'}`;
+
+  const clearCurrentDraft = () => {
+    try {
+      sessionStorage.removeItem(draftStorageKey);
+    } catch {
+      // Ignore storage errors
+    }
+    setDraftRestored(false);
+  };
+
+  const handleDiscardDraft = () => {
+    clearCurrentDraft();
+    resetFormForNewApplicant();
+    setStep(1);
+    setErrors([]);
+    setIsMatchFound(false);
+    if (!isPublicUser && !isSeniorRole) {
+      setMode('selection');
+    }
+    notify('Saved registration draft discarded.', 'info');
+  };
 
   const fetchRecentSeniors = async () => {
     // The recent-accounts rail is a staff registration aid; seniors lack
@@ -247,9 +295,34 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
     }));
   };
 
-  // Initialization Logic
+  // Initialization Logic (+ sessionStorage draft restoration)
   useEffect(() => {
+    const restoreDraftIfPresent = (): boolean => {
+      try {
+        const raw = sessionStorage.getItem(draftStorageKey);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed?.formData || !hasDraftContent(parsed.formData)) {
+          return false;
+        }
+        setApplicantType(parsed.applicantType === 'existing' ? 'existing' : 'new');
+        setStep(typeof parsed.step === 'number' && parsed.step >= 1 && parsed.step <= 5 ? parsed.step : 1);
+        setFormData(prev => ({
+          ...prev,
+          ...parsed.formData,
+          password: '',
+          confirmPassword: '',
+        }));
+        setMode('form');
+        setDraftRestored(true);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     const initializeForm = async () => {
+      draftHydratedRef.current = false;
       if (isSeniorRole) {
         setInitLoading(true);
         setMode('form');
@@ -269,14 +342,43 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
           setInitLoading(false);
         }
       } else if (isPublicUser) {
-        setMode('form');
-        setApplicantType('new');
-        resetFormForNewApplicant();
+        if (!restoreDraftIfPresent()) {
+          setMode('form');
+          setApplicantType('new');
+          resetFormForNewApplicant();
+        }
+      } else {
+        // Admin / Staff: restore unsaved draft if they switched tabs mid-registration
+        restoreDraftIfPresent();
       }
+      draftHydratedRef.current = true;
     };
     
     initializeForm();
-  }, [currentUser]);
+  }, [currentUser, draftStorageKey]);
+
+  // Persist unsaved registration drafts to sessionStorage (never store passwords)
+  useEffect(() => {
+    if (!draftHydratedRef.current || isSeniorRole) return;
+    try {
+      if (mode === 'form' && hasDraftContent(formData)) {
+        const { password: _pw, confirmPassword: _cpw, ...safeFormData } = formData;
+        sessionStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({
+            applicantType,
+            step,
+            formData: safeFormData,
+            savedAt: Date.now(),
+          })
+        );
+      } else if (mode === 'selection') {
+        sessionStorage.removeItem(draftStorageKey);
+      }
+    } catch {
+      // Ignore quota / privacy mode storage errors
+    }
+  }, [mode, applicantType, step, formData, draftStorageKey, isSeniorRole]);
 
   // Helper to clear personal data when ID is removed/invalid in existing mode
   const clearPersonalData = () => {
@@ -582,6 +684,8 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
         }
       }
 
+      clearCurrentDraft();
+
       const msg = isPublicUser 
         ? 'Application submitted! Your OSCA ID will be assigned upon approval.'
         : 'Application successfully processed!';
@@ -776,6 +880,48 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
             </div>
             
             <div className="overflow-x-auto overflow-y-hidden no-scrollbar">
+              <TransitionWrapper
+                isLoading={loadingRecent}
+                animateContent={false}
+                subtleRise
+                skeleton={
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-slate-50/50 border-b border-slate-100">
+                      <tr>
+                        <th className="px-6 py-3 text-xs font-semibold text-slate-500 w-1/3">Applicant Name</th>
+                        <th className="px-6 py-3 text-xs font-semibold text-slate-500">Barangay</th>
+                        <th className="px-6 py-3 text-xs font-semibold text-slate-500 text-center">Status</th>
+                        <th className="px-6 py-3 text-xs font-semibold text-slate-500 text-right">Date Created</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {[...Array(5)].map((_, i) => (
+                        <tr key={`recent-skel-${i}`}>
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <Skeleton.Rect className="w-8 h-8 rounded-lg shrink-0" />
+                              <Skeleton.Text className="w-36 h-3.5" />
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <Skeleton.Text className="w-24 h-3" />
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex justify-center">
+                              <Skeleton.Rect className="w-16 h-5 rounded-md" />
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex justify-end">
+                              <Skeleton.Text className="w-20 h-3" />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
+              >
               <table className="w-full text-left border-collapse">
                 <thead className="bg-slate-50/50 border-b border-slate-100">
                   <tr>
@@ -786,31 +932,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 stagger-sequence">
-                  {loadingRecent ? (
-                    [...Array(5)].map((_, i) => (
-                      <tr key={`recent-skel-${i}`}>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <Skeleton.Rect className="w-8 h-8 rounded-lg shrink-0" />
-                            <Skeleton.Text className="w-36 h-3.5" />
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <Skeleton.Text className="w-24 h-3" />
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex justify-center">
-                            <Skeleton.Rect className="w-16 h-5 rounded-md" />
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex justify-end">
-                            <Skeleton.Text className="w-20 h-3" />
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : recentSeniors.length > 0 ? (
+                  {recentSeniors.length > 0 ? (
                     recentSeniors.map((senior) => (
                       <tr key={senior.id} className="group hover:bg-slate-50/80 transition-colors">
                         <td className="px-6 py-4">
@@ -857,6 +979,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                   )}
                 </tbody>
               </table>
+              </TransitionWrapper>
             </div>
           </div>
         )}
@@ -867,9 +990,24 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
   return (
     <TransitionWrapper isLoading={initLoading} skeleton={<FormSkeleton />} animateContent={false}>
       {!initLoading && (
-        <div className="w-full space-y-6 stagger-sequence">
+        <div className="w-full space-y-6">
+          {draftRestored && (
+            <div className="mx-auto flex w-[min(980px,94vw)] max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-amber-900 shadow-sm">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <Clock size={14} className="text-amber-600 shrink-0" />
+                <span>Unsaved draft restored from this browser tab. Passwords and file attachments must be re-entered.</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleDiscardDraft}
+                className="text-xs font-bold text-amber-800 underline underline-offset-2 hover:text-amber-950"
+              >
+                Discard draft
+              </button>
+            </div>
+          )}
           {/* Compact Header */}
-      <div className="form-header-enter mx-auto flex w-[min(980px,94vw)] max-w-full flex-col gap-3 px-0 py-2 md:flex-row md:items-center md:gap-6 md:px-2">
+      <div className={`${isSeniorRole ? '' : 'form-header-enter '}mx-auto flex w-[min(980px,94vw)] max-w-full flex-col gap-3 px-0 py-2 md:flex-row md:items-center md:gap-6 md:px-2`}>
         <div className="flex items-center gap-3">
           {!isPublicUser && !isSeniorRole && (
             <button onClick={() => setMode('selection')} className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700 transition-colors">
@@ -886,7 +1024,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
           </div>
         </div>
         
-        <div className="form-step-rail flex min-w-0 flex-1 items-center overflow-x-auto rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+        <div className={`${isSeniorRole ? '' : 'form-step-rail '}flex min-w-0 flex-1 items-center overflow-x-auto rounded-full border border-slate-200 bg-white p-1 shadow-sm`}>
           <ProgressStep num={1} title="IDENTITY" icon={User} isActive={step === 1} isCompleted={step > 1} />
           <ProgressStep num={2} title="LOCATION" icon={MapPin} isActive={step === 2} isCompleted={step > 2} />
           <ProgressStep num={3} title="FAMILY" icon={Users} isActive={step === 3} isCompleted={step > 3} />

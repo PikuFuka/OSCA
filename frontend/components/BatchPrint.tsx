@@ -4,7 +4,7 @@ import { Search, Printer, X, Loader2, Plus, CheckCircle2, Trash2 } from 'lucide-
 import { SeniorCitizen, INITIAL_ID_CONFIG, CurrentUser } from '../types';
 import { seniorsAPI } from '../services/api';
 import Skeleton from './Skeleton';
-import { BatchPrintSkeleton, BatchPrintViewSkeleton } from './skeletons';
+import { BatchPrintSkeleton } from './skeletons';
 import TransitionWrapper from './TransitionWrapper';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
 import {
@@ -40,12 +40,6 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
   const [searchResults, setSearchResults] = useState<SeniorCitizen[]>([]);
   const [selectedSeniors, setSelectedSeniors] = useState<SeniorCitizen[]>([]);
   const [searching, setSearching] = useState(false);
-  const [viewLoading, setViewLoading] = useState(true);
-
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => setViewLoading(false));
-    return () => window.cancelAnimationFrame(id);
-  }, []);
 
   const formatName = (senior: SeniorCitizen) => {
     if (!senior) return '';
@@ -164,8 +158,7 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
   };
 
   return (
-    <TransitionWrapper isLoading={viewLoading} skeleton={<BatchPrintViewSkeleton />} animateContent={false}>
-    <div className="space-y-6 stagger-sequence">
+    <div className="space-y-6">
       {/* Search + Actions */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8 print:hidden">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
@@ -235,10 +228,9 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
 
         {/* Search Results as Responsive Cards */}
         <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 md:p-6">
-          <TransitionWrapper isLoading={searching} skeleton={<BatchPrintSkeleton />}>
-          {!searching && (
-            searchResults.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 stagger-sequence">
+          <TransitionWrapper isLoading={searching} animateContent={false} subtleRise skeleton={<BatchPrintSkeleton />}>
+          {searchResults.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {searchResults.map(senior => {
                 const isSelected = selectedSeniors.some(s => s.id === senior.id);
                 const isMaxedOut = selectedSeniors.length >= MAX_CARDS && !isSelected;
@@ -272,7 +264,7 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
             <div className="py-12 text-center text-slate-400 text-sm font-bold">No results found for "{searchTerm}"</div>
           ) : (
             <div className="py-12 text-center text-slate-400 text-sm font-bold italic">Type to search for seniors...</div>
-          ))}
+          )}
           </TransitionWrapper>
         </div>
       </div>
@@ -366,7 +358,6 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
       document.body
       )}
     </div>
-    </TransitionWrapper>
   );
 };
 

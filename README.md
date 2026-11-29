@@ -47,9 +47,10 @@
 
 ### 1. Opening the System
 
-- **On the main office computer (Windows):** Open the `OSCA` folder, open the `APP` folder, and double-click **`start.bat`**. Wait a few seconds for your web browser to open automatically.
-  - Keep the black command windows open while you work. Closing them turns the system off.
+- **On the main office server (Windows, multi-PC LAN mode):** Open `OSCA\APP` and double-click **`start-lan.bat`**. This starts multi-threaded XAMPP Apache, MySQL, and the background export worker so multiple staff computers can work at the same time without slowing each other down.
+- **On a single development PC (Windows):** Double-click `OSCA\APP\start.bat`. Keep the minimized command windows open while you work.
 - **On another computer in the office:** Make sure you are connected to the same office Wi-Fi or LAN cable, open Chrome, Edge, or Firefox, and type the office link given by IT (for example, `http://192.168.1.100:8000/app`). You do not need to install anything on your computer.
+- **Multitasking tip:** Hold `Ctrl` and click any sidebar item (such as **For Approvals**, **Members**, or **Batch Print**) to open multiple screens side by side in separate browser tabs. Heavy Excel exports and database backups run in the bottom-right task bar so you can keep working while they finish.
 - **No internet required:** Once running, the system works completely offline on the office network.
 
 ### 2. Signing In
@@ -105,25 +106,28 @@ flowchart LR
     V -->|"/api proxy"| L1["Laravel API :8000"]
   end
 
-  subgraph lan["Production / LAN Mode (Single Port)"]
-    U2["Office LAN Browsers"] --> L2["Laravel :8000 (php artisan serve --host=0.0.0.0)"]
+  subgraph lan["Production / LAN Mode (Multi-Threaded Apache :8000)"]
+    U2["Office LAN Browsers"] --> L2["XAMPP Apache :8000 (backend/public)"]
     L2 -->|"/app"| SPA["Built React SPA (backend/public/app)"]
     L2 -->|"/api"| API["Laravel REST API"]
+    Q["Laravel Queue Worker (php artisan queue:work)"]
   end
 
   subgraph data["Local Data Layer"]
     DB[("MySQL / MariaDB :3306")]
-    FS["Local Storage (backend/storage/app/public)"]
+    FS["Local Storage (backend/storage/app/public & private)"]
   end
 
   L1 --> DB
   L1 --> FS
   API --> DB
   API --> FS
+  Q --> DB
+  Q --> FS
 ```
 
-- **Development Mode**: Vite serves the React SPA at `http://localhost:3000` (or `3001` if busy) and proxies `/api` to Laravel at `http://127.0.0.1:8000`. On Windows, double-clicking `APP\start.bat` checks dependencies, starts `npm run dev`, and opens the browser.
-- **Production / LAN Mode**: Running `npm run build:frontend` compiles the SPA into `backend/public/app` (**git-ignored** — must be rebuilt after every fresh clone, transfer, or `git pull`). Running `php artisan serve --host=0.0.0.0 --port=8000` serves both the SPA (`/app`, with `/` redirecting to it) and the API (`/api`) on one port (e.g., `http://192.168.1.100:8000/app`).
+- **Development Mode**: Vite serves the React SPA at `http://localhost:3000` (or `3001` if busy) and proxies `/api` to Laravel at `http://127.0.0.1:8000`, alongside the background queue worker (`npm run queue`). On Windows, double-clicking `APP\start.bat` checks dependencies, starts `npm run dev`, and opens the browser.
+- **Production / LAN Mode (XAMPP Apache)**: Running `npm run build:frontend` compiles the SPA into `backend/public/app` (**git-ignored** — must be rebuilt after every fresh clone, transfer, or `git pull`). Serving `backend/public` through **XAMPP Apache** on port `8000` (`APP\start-lan.bat` or `npm run apache:setup`) handles concurrent requests from multiple office PCs in parallel, while `php artisan queue:work` builds Excel reports and SQL backups in the background without blocking the UI.
 
 ---
 
@@ -385,6 +389,8 @@ Review `backend/.env` after pulling; do not replace it with a laptop copy. Migra
 
 ## Production Deployment on the Office LAN
 
+> **Why XAMPP Apache instead of `php artisan serve`?** On Windows, `php artisan serve` is single-threaded — one slow Excel export or SQL backup blocks every other PC on the LAN. XAMPP Apache uses a multi-threaded worker pool so multiple staff PCs can work concurrently.
+
 1. **Build the frontend** (from project root — outputs to git-ignored `backend/public/app`; rebuild after every frontend change):
    ```bash
    npm run build:frontend
@@ -396,19 +402,15 @@ Review `backend/.env` after pulling; do not replace it with a laptop copy. Migra
    APP_URL=http://YOUR_SERVER_LAN_IP:8000
    ```
    Example: `APP_URL=http://192.168.1.100:8000`. Keep `DB_*` pointed at MySQL and include every `host:port` used by staff in `SANCTUM_STATEFUL_DOMAINS`.
-3. **Serve on all interfaces** (from `backend/`):
-   ```bash
-   php artisan serve --host=0.0.0.0 --port=8000
-   ```
-   Keep this terminal open (or run it as a scheduled task/service). Both `/app` and `/api` are served on port `8000`.
+3. **Run the automated XAMPP Apache + Queue Worker launcher** (recommended on Windows):
+   - Double-click **`APP\start-lan.bat`** (or run `npm run serve:lan` from the project root).
+   - This runs `scripts/apache-setup.ps1` (configuring `C:\xampp\apache\conf\extra\httpd-osca.conf` on port `8000` — template at `backend/deploy/xampp-vhost.conf.example`), starts MySQL and multi-threaded Apache, launches `php artisan queue:work` for non-blocking exports/backups, and prints the LAN URL.
+   - *Manual fallback (non-Windows / single-user testing):* run `php artisan serve --host=0.0.0.0 --port=8000` and `php artisan queue:work` in separate terminals inside `backend/`.
 4. **Open firewall**: In Windows Firewall, allow inbound TCP on port `8000` for Private networks.
 5. **Access**:
    - Server: `http://localhost:8000/app`
    - Other office PCs: `http://192.168.1.100:8000/app`
-6. **Optional queue worker**: Synchronous Excel downloads and backups work without a worker. To process explicitly queued requests (`?async=1` or `?queue=1`), run in a second terminal from `backend/`:
-   ```bash
-   php artisan queue:work
-   ```
+   - Views are URL-synced (`#/approvals`, `#/registry`, `#/batch-print`, `#/reports/centenarians`), so staff can open multiple browser tabs side by side and refresh without losing their place.
 
 ---
 
@@ -441,11 +443,14 @@ Running `php artisan db:seed` (or `php artisan migrate --seed`) creates:
 
 | Scope | Command | Purpose |
 | :--- | :--- | :--- |
-| **Root** | `npm run dev` | Start MySQL, Laravel API (`:8000`), and Vite (`:3000`) concurrently |
+| **Root** | `npm run dev` | Start MySQL, Laravel API (`:8000`), queue worker, and Vite (`:3000`) concurrently |
 | **Root** | `npm run mysql` | Start XAMPP MySQL only (`scripts/mysql-start.cjs`) |
 | **Root** | `npm run backend` | Start Laravel API only (`php artisan serve`) |
+| **Root** | `npm run queue` | Start background queue worker (`php artisan queue:work`) |
 | **Root** | `npm run frontend` | Start Vite dev server only |
 | **Root** | `npm run build:frontend` | Build React SPA into `backend/public/app` |
+| **Root** | `npm run apache:setup` | Configure XAMPP Apache vhost on port `8000` (`scripts/apache-setup.ps1`) |
+| **Root** | `npm run serve:lan` | Launch multi-threaded Apache + MySQL + Queue Worker for Office LAN (`APP/start-lan.ps1`) |
 | **Root** | `npm run deploy:apache` | Alias of `build:frontend` |
 | **Backend** (`cd backend`) | `php artisan serve` | Run local Laravel server at `127.0.0.1:8000` |
 | **Backend** (`cd backend`) | `php artisan migrate` | Run database migrations |

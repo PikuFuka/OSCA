@@ -1,12 +1,39 @@
-<VirtualHost *:80>
+# ==============================================================================
+# OSCA System — Multi-Threaded XAMPP Apache VirtualHost (Office LAN)
+# ==============================================================================
+# Why Apache instead of `php artisan serve` on Windows?
+#   PHP's built-in CLI server is single-threaded on Windows — one slow Excel
+#   export or SQL backup freezes every other PC on the LAN. Apache uses a
+#   multi-threaded worker pool so multiple staff PCs can work concurrently.
+#
+# Quick automated setup on Windows XAMPP:
+#   npm run apache:setup
+#   (or double-click APP\start-lan.bat)
+#
+# Manual setup:
+#   1. Ensure `Listen 8000` is present in C:\xampp\apache\conf\httpd.conf
+#   2. Copy this file to C:\xampp\apache\conf\extra\httpd-osca.conf
+#   3. Replace C:/path/to/OSCA with your actual OSCA folder path
+#   4. Add `Include conf/extra/httpd-osca.conf` to httpd.conf
+#   5. Restart Apache in XAMPP Control Panel
+# ==============================================================================
+
+<VirtualHost *:8000>
     ServerName osca.local
     DocumentRoot "C:/path/to/OSCA/backend/public"
 
+    # Allow long-running exports/imports without premature gateway timeouts
+    TimeOut 300
+
     <Directory "C:/path/to/OSCA/backend/public">
-        Options Indexes FollowSymLinks
+        Options -Indexes +FollowSymLinks
         AllowOverride All
         Require all granted
+        DirectoryIndex index.php index.html
     </Directory>
+
+    # Forward Authorization header for Sanctum Bearer tokens
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 
     ErrorLog "logs/osca-error.log"
     CustomLog "logs/osca-access.log" common

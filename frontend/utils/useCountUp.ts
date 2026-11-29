@@ -30,7 +30,7 @@ const tick = (timestamp: number) => {
       continue;
     }
 
-    const easeProgress = progress === 1 ? 1 : 1 - Math.pow(1 - progress, 5);
+    const easeProgress = progress === 1 ? 1 : 1 - Math.pow(1 - progress, 3);
     const nextValue = Math.round(easeProgress * sub.target);
 
     if (nextValue !== sub.lastValue) {

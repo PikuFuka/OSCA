@@ -8,7 +8,7 @@ import { CurrentUser } from '../types';
 import ConfirmModal from './ConfirmModal';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
 import Skeleton from './Skeleton';
-import { AccountSkeleton } from './skeletons';
+import { AccountTableSkeleton } from './skeletons';
 import {
   TableHeadCell,
   TableAvatar,
@@ -274,69 +274,68 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
   };
 
   return (
-    <TransitionWrapper isLoading={isDataLoading} skeleton={<AccountSkeleton isAdmin={isAdmin} />} animateContent={false}>
-      {!isDataLoading && (
-        <div className="space-y-8 stagger-sequence">
-          {isAdmin && (
-            <div className="flex justify-end">
-              <button
-                onClick={() => setIsCreateOpen(true)}
-                className="bg-[#0F172A] hover:bg-black text-white px-5 py-2.5 rounded-xl font-bold text-[13px] flex items-center gap-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200"
-              >
-                <Plus size={16} strokeWidth={2.5} />
-                Create New Staff
+    <div className="space-y-8">
+      {isAdmin && (
+        <div className="flex justify-end">
+          <button
+            onClick={() => setIsCreateOpen(true)}
+            className="bg-[#0F172A] hover:bg-black text-white px-5 py-2.5 rounded-xl font-bold text-[13px] flex items-center gap-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200"
+          >
+            <Plus size={16} strokeWidth={2.5} />
+            Create New Staff
+          </button>
+        </div>
+      )}
+
+      {/* ... Rest of the component (Tables, Modals) is largely identical structure, just wrapped in the same render ... */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+        {/* Filters + Search — single compact bar */}
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-100 bg-slate-50/50 flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="flex flex-nowrap overflow-x-auto gap-2 no-scrollbar shrink-0">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => { setActiveTab(tab.id as any); setPage(1); }}
+                  className={`px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-[background-color,border-color,color,box-shadow] duration-200 text-[11px] font-bold uppercase tracking-widest whitespace-nowrap border shrink-0 ${isActive
+                    ? 'bg-[#0F172A] border-[#0F172A] text-white shadow-sm'
+                    : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700'
+                    }`}
+                >
+                  <Icon size={13} strokeWidth={2.5} className={isActive ? 'text-white' : 'text-slate-400'} />
+                  {tab.label}
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="relative group w-full lg:w-[300px] lg:ml-auto shrink-0">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F172A] transition-colors pointer-events-none">
+              <Search size={14} strokeWidth={2.5} />
+            </div>
+            <input
+              type="text"
+              placeholder="Search name, ID, email…"
+              className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-full text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-300 focus:ring-3 focus:ring-slate-100 transition-[border-color,box-shadow] duration-200 font-medium shadow-sm"
+              value={searchTerm}
+              onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
+            />
+            {searchTerm ? (
+              <button onClick={() => { setSearchTerm(''); setPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 grid h-6 w-6 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
+                <span className="text-[11px] leading-none">✕</span>
               </button>
-            </div>
-          )}
+            ) : (
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline text-[10px] font-medium text-slate-400 pointer-events-none">{tabCounts[activeTab]}</span>
+            )}
+          </div>
+        </div>
 
-          {/* ... Rest of the component (Tables, Modals) is largely identical structure, just wrapped in the same render ... */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
-            {/* Filters + Search — single compact bar */}
-            <div className="px-4 sm:px-5 py-3 border-b border-slate-100 bg-slate-50/50 flex flex-col lg:flex-row lg:items-center gap-3">
-              <div className="flex flex-nowrap overflow-x-auto gap-2 no-scrollbar shrink-0">
-                {tabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => { setActiveTab(tab.id as any); setPage(1); }}
-                      className={`px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-[background-color,border-color,color,box-shadow] duration-200 text-[11px] font-bold uppercase tracking-widest whitespace-nowrap border shrink-0 ${isActive
-                        ? 'bg-[#0F172A] border-[#0F172A] text-white shadow-sm'
-                        : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700'
-                        }`}
-                    >
-                      <Icon size={13} strokeWidth={2.5} className={isActive ? 'text-white' : 'text-slate-400'} />
-                      {tab.label}
-                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="relative group w-full lg:w-[300px] lg:ml-auto shrink-0">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F172A] transition-colors pointer-events-none">
-                  <Search size={14} strokeWidth={2.5} />
-                </div>
-                <input
-                  type="text"
-                  placeholder="Search name, ID, email…"
-                  className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-full text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-300 focus:ring-3 focus:ring-slate-100 transition-[border-color,box-shadow] duration-200 font-medium shadow-sm"
-                  value={searchTerm}
-                  onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
-                />
-                {searchTerm ? (
-                  <button onClick={() => { setSearchTerm(''); setPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 grid h-6 w-6 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
-                    <span className="text-[11px] leading-none">✕</span>
-                  </button>
-                ) : (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline text-[10px] font-medium text-slate-400 pointer-events-none">{tabCounts[activeTab]}</span>
-                )}
-              </div>
-            </div>
-
-            <div className="overflow-x-auto overflow-y-clip flex-1">
+        <TransitionWrapper isLoading={isDataLoading} skeleton={<AccountTableSkeleton />} animateContent={false} subtleRise>
+        <div className="overflow-x-auto overflow-y-clip flex-1">
               <table className="w-full text-left table-fixed">
                 <thead className="bg-slate-50/70">
                   <tr className="border-b border-slate-100">
@@ -435,6 +434,7 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
                 <PageJump page={page} totalPages={totalPages} onJump={setPage} />
               </div>
             </div>
+        </TransitionWrapper>
           </div>
 
           {/* Edit Account Modal */}
@@ -582,8 +582,6 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
             onCancel={() => setIsConfirmOpen(false)}
           />
         </div>
-      )}
-    </TransitionWrapper>
   );
 };
 

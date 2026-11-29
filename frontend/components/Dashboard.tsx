@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useImperativeHandle } from 'react';
 import TransitionWrapper from './TransitionWrapper';
 import Skeleton from './Skeleton';
-import { DashboardSkeleton } from './skeletons';
+import { BirthdayCelebrantsSkeleton, DashboardSkeleton } from './skeletons';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
 import { KPICard } from './KPICard';
 import { 
@@ -32,14 +32,15 @@ import { TableAvatar } from './Table';
 
 // Recharts' ResponsiveContainer starts at -1x-1 until ResizeObserver reports
 // the real size, which logs a noisy "width(-1) and height(-1)" warning on
-// first paint. Seed a positive 1x1 box and debounce resizes during sidebar toggles.
+// first paint. Seed a positive 1x1 box and keep debounce low (60ms) so charts
+// animate promptly without stalling on first render.
 const ChartContainer: React.FC<React.ComponentProps<typeof ResponsiveContainer>> = (props) => (
-  <ResponsiveContainer initialDimension={{ width: 1, height: 1 }} debounce={260} {...props} />
+  <ResponsiveContainer initialDimension={{ width: 1, height: 1 }} debounce={60} {...props} />
 );
 
-// Coordinated motion config tuned for steady 60fps rendering across SVG charts.
-const CHART_EASE = 'cubic-bezier(0.22,1,0.36,1)' as unknown as 'ease-out';
-const CHART_DURATION = 680;
+// Coordinated 0.9s motion config using Recharts-supported easing for smooth 60/120fps SVG animations.
+const CHART_EASE = 'ease-out' as const;
+const CHART_DURATION = 900;
 
 const CHART_PALETTE = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'] as const;
 const VELOCITY_MARGIN = { top: 10, right: 12, left: -16, bottom: 0 };
@@ -52,9 +53,10 @@ const AXIS_TICK_BOLD_SM = { fill: '#64748b', fontSize: 10, fontWeight: 600 };
 const TOOLTIP_LINE_CURSOR = { stroke: '#94a3b8', strokeWidth: 1, strokeDasharray: '4 4' };
 const TOOLTIP_BAR_CURSOR = { fill: '#f8fafc' };
 const AVG_REF_LABEL = { position: 'insideTopLeft' as const, value: 'AVG', fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' };
-const VELOCITY_ACTIVE_DOT = { r: 5, fill: '#007aff', stroke: '#ffffff', strokeWidth: 2.5 };
-const MORTALITY_DOT = { r: 3, fill: '#ffffff', stroke: '#f43f5e', strokeWidth: 2 };
-const MORTALITY_ACTIVE_DOT = { r: 5, fill: '#f43f5e', stroke: '#ffffff', strokeWidth: 2.5 };
+const VELOCITY_DOT = { r: 3, fill: '#ffffff', stroke: '#007aff', strokeWidth: 2 };
+const VELOCITY_ACTIVE_DOT = { r: 6, fill: '#007aff', stroke: '#ffffff', strokeWidth: 2.5 };
+const MORTALITY_DOT = { r: 3.5, fill: '#ffffff', stroke: '#f43f5e', strokeWidth: 2 };
+const MORTALITY_ACTIVE_DOT = { r: 6, fill: '#f43f5e', stroke: '#ffffff', strokeWidth: 2.5 };
 
 interface DashboardProps {
   setView?: (view: ViewType) => void;
@@ -119,7 +121,7 @@ const SimpleTooltip = ({ active, payload, label }: any) => {
 };
 
 const AnimatedCount: React.FC<{ value: number }> = React.memo(({ value }) => {
-  const animated = useCountUp(value || 0, 680);
+  const animated = useCountUp(value || 0, 900);
   return <>{formatNumber(animated)}</>;
 });
 
@@ -222,8 +224,10 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
 
   useEffect(() => {
     if (!stats || genderBarsReady) return;
-    const frame = window.requestAnimationFrame(() => setGenderBarsReady(true));
-    return () => window.cancelAnimationFrame(frame);
+    // Start bar sweeps right as the skeleton dissolves so progress fills are
+    // visibly smooth instead of completing behind the outgoing skeleton.
+    const timer = window.setTimeout(() => setGenderBarsReady(true), 120);
+    return () => window.clearTimeout(timer);
   }, [stats, genderBarsReady]);
 
   const celebrants = useMemo(() => {
@@ -350,7 +354,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
   return (
     <TransitionWrapper isLoading={isDataLoading} skeleton={<DashboardSkeleton />} animateContent={false}>
       {!isDataLoading && (
-        <div className="space-y-6 pb-16 bg-[#f8fafc] min-h-screen stagger-fade min-w-0 w-full" style={{ minWidth: 0 }}>
+        <div className="space-y-6 pb-16 bg-[#f8fafc] min-h-screen min-w-0 w-full" style={{ minWidth: 0 }}>
       
       {/* Utility / Control Bar */}
       <div className="flex items-center justify-end gap-3 mb-2">
@@ -370,7 +374,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
       </div>
 
       {/* Primary KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 stagger-sequence">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <KPICard 
           title="Active Registry" 
           value={formatNumber(data.totalMembers)}
@@ -380,6 +384,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
           data={data.monthlyStats}
           dataKey="total"
           onClick={navigateMasterlist}
+          animationDelay={100}
         />
         <KPICard 
           title="Pending Verification" 
@@ -392,6 +397,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
           onClick={navigateApproval}
           iconClass="text-amber-500"
           chartColor="#f59e0b"
+          animationDelay={170}
         />
         <KPICard 
           title="Centenarians" 
@@ -404,6 +410,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
           onClick={navigateCentenarians}
           iconClass="text-purple-500"
           chartColor="#a855f7"
+          animationDelay={240}
         />
         <KPICard 
           title="Mortality Index" 
@@ -416,6 +423,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
           onClick={navigateDeceased}
           iconClass="text-rose-500"
           chartColor="#f43f5e"
+          animationDelay={310}
         />
       </div>
 
@@ -424,7 +432,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
         
         {/* Registration Trends (Dominant) */}
         <div
-          className="xl:col-span-8 bg-white border border-slate-200 p-6 flex flex-col h-[400px]"
+          className="xl:col-span-8 bg-white border border-slate-200 p-6 flex flex-col h-[400px] dashboard-chart-card"
           style={{ contain: 'layout paint style' }}
         >
           <div className="flex justify-between items-start mb-6">
@@ -452,14 +460,15 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                 <AreaChart data={data.monthlyStats} margin={VELOCITY_MARGIN}>
                   <defs>
                     <linearGradient id="registrationVelocityGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#007aff" stopOpacity={0.22} />
+                      <stop offset="0%" stopColor="#007aff" stopOpacity={0.28} />
+                      <stop offset="65%" stopColor="#007aff" stopOpacity={0.07} />
                       <stop offset="100%" stopColor="#007aff" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="name" axisLine={false} tickLine={false} tick={AXIS_TICK} dy={10} />
                   <YAxis axisLine={false} tickLine={false} tick={AXIS_TICK} allowDecimals={false} />
-                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_LINE_CURSOR} animationDuration={100} animationEasing="ease-out" />
+                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_LINE_CURSOR} animationDuration={150} animationEasing="ease-out" />
                   {(insights?.avgReg ?? 0) > 0 && (
                     <ReferenceLine y={insights?.avgReg} stroke="#94a3b8" strokeDasharray="4 4" strokeWidth={1.25} label={AVG_REF_LABEL} />
                   )}
@@ -468,15 +477,15 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                     dataKey="total"
                     name="Registrations"
                     stroke="#007aff"
-                    strokeWidth={2.5}
+                    strokeWidth={2.75}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     fill="url(#registrationVelocityGradient)"
                     fillOpacity={1}
-                    dot={false}
+                    dot={VELOCITY_DOT}
                     activeDot={VELOCITY_ACTIVE_DOT}
                     isAnimationActive={true}
-                    animationBegin={0}
+                    animationBegin={120}
                     animationDuration={CHART_DURATION}
                     animationEasing={CHART_EASE}
                   />
@@ -488,7 +497,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
 
         {/* Peak Ages (Supporting) */}
         <div
-          className="xl:col-span-4 bg-white border border-slate-200 p-6 flex flex-col h-[400px]"
+          className="xl:col-span-4 bg-white border border-slate-200 p-6 flex flex-col h-[400px] dashboard-chart-card"
           style={{ contain: 'layout paint style' }}
         >
           <h3 className="text-base font-bold text-slate-900">Peak Ages</h3>
@@ -506,8 +515,8 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
                   <XAxis type="number" axisLine={false} tickLine={false} tick={AXIS_TICK_SM} allowDecimals={false} />
                   <YAxis type="category" dataKey="age" axisLine={false} tickLine={false} tick={AXIS_TICK_BOLD_SM} width={30} />
-                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_BAR_CURSOR} animationDuration={100} animationEasing="ease-out" />
-                  <Bar dataKey="count" name="Members" barSize={14} radius={[0, 4, 4, 0]} isAnimationActive={true} animationBegin={50} animationDuration={CHART_DURATION} animationEasing={CHART_EASE}>
+                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_BAR_CURSOR} animationDuration={150} animationEasing="ease-out" />
+                  <Bar dataKey="count" name="Members" barSize={16} radius={[0, 8, 8, 0]} isAnimationActive={true} animationBegin={180} animationDuration={CHART_DURATION} animationEasing={CHART_EASE}>
                     {peakAges.map((entry: any, index: number) => (
                       <Cell key={`peak-${entry.age}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
                     ))}
@@ -524,7 +533,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
         
         {/* Gender Breakdown (Dense) */}
         <div
-          className="xl:col-span-3 bg-white border border-slate-200 p-6 flex flex-col h-[320px]"
+          className="xl:col-span-3 bg-white border border-slate-200 p-6 flex flex-col h-[320px] dashboard-chart-card"
           style={{ contain: 'layout paint style' }}
         >
           <h3 className="text-base font-bold text-slate-900">Gender Distribution</h3>
@@ -537,10 +546,10 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                     <span className="text-xs font-semibold text-rose-500 uppercase">Female</span>
                     <span className="text-xl font-bold text-slate-900 tabular-nums"><AnimatedCount value={genderTotals.female} /></span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-none overflow-hidden">
+                  <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                     <div
                       style={{ transform: `scaleX(${genderBarsReady ? genderTotals.femalePct / 100 : 0})` }}
-                      className="h-full w-full bg-rose-500 dashboard-gender-bar"
+                      className="h-full w-full bg-rose-500 rounded-full dashboard-gender-bar"
                     ></div>
                   </div>
                   <span className="text-[10px] text-slate-400 font-semibold mt-1 text-right">{genderTotals.femalePct.toFixed(1)}%</span>
@@ -551,10 +560,10 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                     <span className="text-xs font-semibold text-systemBlue uppercase">Male</span>
                     <span className="text-xl font-bold text-slate-900 tabular-nums"><AnimatedCount value={genderTotals.male} /></span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-none overflow-hidden">
+                  <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                     <div
                       style={{ transform: `scaleX(${genderBarsReady ? genderTotals.malePct / 100 : 0})` }}
-                      className="h-full w-full bg-systemBlue dashboard-gender-bar"
+                      className="h-full w-full bg-systemBlue rounded-full dashboard-gender-bar"
                     ></div>
                   </div>
                   <span className="text-[10px] text-slate-400 font-semibold mt-1 text-right">{genderTotals.malePct.toFixed(1)}%</span>
@@ -565,7 +574,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
 
         {/* Age Distribution */}
         <div
-          className="xl:col-span-5 bg-white border border-slate-200 p-6 flex flex-col h-[320px]"
+          className="xl:col-span-5 bg-white border border-slate-200 p-6 flex flex-col h-[320px] dashboard-chart-card"
           style={{ contain: 'layout paint style' }}
         >
           <h3 className="text-base font-bold text-slate-900">Demographic Age Brackets</h3>
@@ -583,8 +592,8 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="range" axisLine={false} tickLine={false} tick={AXIS_TICK_BOLD_SM} dy={10} />
                   <YAxis axisLine={false} tickLine={false} tick={AXIS_TICK_SM} allowDecimals={false} />
-                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_BAR_CURSOR} animationDuration={100} animationEasing="ease-out" />
-                  <Bar dataKey="count" name="Population" fill="#007aff" barSize={24} radius={[4, 4, 0, 0]} isAnimationActive={true} animationBegin={90} animationDuration={CHART_DURATION} animationEasing={CHART_EASE}>
+                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_BAR_CURSOR} animationDuration={150} animationEasing="ease-out" />
+                  <Bar dataKey="count" name="Population" fill="#007aff" barSize={26} radius={[8, 8, 0, 0]} isAnimationActive={true} animationBegin={220} animationDuration={CHART_DURATION} animationEasing={CHART_EASE}>
                     {data.ageRanges.map((entry: any, index: number) => (
                       <Cell key={`cell-${index}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
                     ))}
@@ -597,7 +606,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
 
         {/* Mortality Analytics */}
         <div
-          className="xl:col-span-4 bg-white border border-slate-200 p-6 flex flex-col h-[320px] min-w-0"
+          className="xl:col-span-4 bg-white border border-slate-200 p-6 flex flex-col h-[320px] min-w-0 dashboard-chart-card"
           style={{ minWidth: 0, contain: 'layout paint style' }}
         >
           <h3 className="text-base font-bold text-slate-900">Mortality Variance</h3>
@@ -615,19 +624,19 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="name" axisLine={false} tickLine={false} tick={AXIS_TICK_SM} dy={10} />
                   <YAxis axisLine={false} tickLine={false} tick={AXIS_TICK_SM} allowDecimals={false} />
-                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_LINE_CURSOR} animationDuration={100} animationEasing="ease-out" />
+                  <RechartsTooltip content={<SimpleTooltip />} cursor={TOOLTIP_LINE_CURSOR} animationDuration={150} animationEasing="ease-out" />
                   <Line 
                     type="monotone" 
                     dataKey="deceased" 
                     name="Deceased"
                     stroke="#f43f5e" 
-                    strokeWidth={2.5}
+                    strokeWidth={2.75}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     dot={MORTALITY_DOT}
                     activeDot={MORTALITY_ACTIVE_DOT}
                     isAnimationActive={true}
-                    animationBegin={130}
+                    animationBegin={260}
                     animationDuration={CHART_DURATION}
                     animationEasing={CHART_EASE}
                   />
@@ -668,7 +677,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                 <p className="text-xs text-slate-400 mt-1">Records will appear here once registrations are approved.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 stagger-fade">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
                 {(data.allBarangayStats || []).map((brgy: any, idx: number) => {
                   const intensity = Math.max(0, Math.min(1, brgy.intensity || 0));
                   const tier = intensity > 0.66 ? 'high' : intensity > 0.32 ? 'mid' : 'low';
@@ -747,110 +756,120 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(({ setView, 
                 <Cake size={16} strokeWidth={2.5} />
               </div>
               <h3 className="text-[15px] font-extrabold tracking-tight text-slate-900">Today's Birthday Celebrants</h3>
-              {birthdaysLoading ? (
-                <Skeleton.Badge className="w-24 h-6" />
-              ) : (
-                <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-1 text-[10px] font-bold tracking-widest text-slate-600 uppercase">
+              <TransitionWrapper
+                isLoading={birthdaysLoading}
+                animateContent={false}
+                className="!w-auto inline-flex"
+                skeleton={<Skeleton.Badge className="w-28 h-[25px] rounded-full shrink-0" />}
+              >
+                <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-1 text-[10px] font-bold tracking-widest text-slate-600 uppercase whitespace-nowrap">
                   {celebrants.length} {celebrants.length === 1 ? 'Celebrant' : 'Celebrants'}{selectedBarangay !== 'All Barangays' ? ` (${selectedBarangay})` : ''}
                 </span>
-              )}
+              </TransitionWrapper>
             </div>
           </div>
 
           <div className="p-4 sm:p-6 bg-slate-50/40">
-            {birthdaysLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3" aria-busy="true" aria-label="Loading birthday celebrants">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <div key={index} className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
-                    <Skeleton.Circle className="w-11 h-11" />
-                    <div className="flex-1 min-w-0 space-y-2">
-                      <Skeleton.Text className="w-36 h-3.5" />
-                      <Skeleton.Text className="w-24 h-3" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : celebrants.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
-                <Cake size={28} className="mx-auto text-slate-300 mb-2" />
-                <p className="text-sm font-semibold text-slate-500">No birthdays today.</p>
-                <p className="text-xs text-slate-400 mt-1">
-                  No registered seniors in {selectedBarangay === 'All Barangays' ? 'the municipality' : selectedBarangay} are celebrating their birthday on this date.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 stagger-sequence">
-                {celebrants.map((senior: any, idx: number) => {
-                  const displayName = senior.fullName || senior.name || [senior.firstName, senior.middleName, senior.lastName, senior.extensionName].filter(Boolean).join(' ');
-                  const initials = getCelebrantInitials(displayName);
-                  const avatarColor = getCelebrantColor(displayName, idx);
-                  const isMale = (senior.sex || senior.gender || '').toLowerCase().startsWith('m');
+            <TransitionWrapper
+              isLoading={birthdaysLoading}
+              animateContent={false}
+              subtleRise
+              skeleton={<BirthdayCelebrantsSkeleton count={4} />}
+            >
+              {celebrants.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
+                  <Cake size={28} className="mx-auto text-slate-300 mb-2" />
+                  <p className="text-sm font-semibold text-slate-500">No birthdays today.</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    No registered seniors in {selectedBarangay === 'All Barangays' ? 'the municipality' : selectedBarangay} are celebrating their birthday on this date.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                  {celebrants.map((senior: any, idx: number) => {
+                    const displayName = senior.fullName || senior.name || [senior.firstName, senior.middleName, senior.lastName, senior.extensionName].filter(Boolean).join(' ');
+                    const initials = getCelebrantInitials(displayName);
+                    const avatarColor = getCelebrantColor(displayName, idx);
+                    const isMale = (senior.sex || senior.gender || '').toLowerCase().startsWith('m');
 
-                  return (
-                    <div
-                      key={senior.id || senior.oscaId || idx}
-                      className="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 shadow-xs hover:border-slate-300 hover:-translate-y-0.5 hover:shadow-md transition-[transform,border-color] duration-200 ease-out min-w-0"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                        {senior.idPhoto || senior.profilePhotoPath ? (
-                          <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 border border-slate-200 shadow-2xs">
-                            <ProfilePhoto
-                              src={senior.idPhoto || senior.profilePhotoPath}
-                              name={displayName}
-                              fallback={
-                                <div className={`w-full h-full rounded-full flex items-center justify-center font-extrabold text-sm ${avatarColor}`}>
-                                  {initials}
-                                </div>
-                              }
-                            />
-                          </div>
-                        ) : (
-                          <div className={`w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 border ${avatarColor} shadow-2xs`}>
-                            {initials}
-                          </div>
-                        )}
+                    return (
+                      <div
+                        key={senior.id || senior.oscaId || idx}
+                        className="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 shadow-xs hover:border-slate-300 hover:-translate-y-0.5 hover:shadow-md transition-[transform,border-color] duration-200 ease-out min-w-0"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          {senior.idPhoto || senior.profilePhotoPath ? (
+                            <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 border border-slate-200 shadow-2xs">
+                              <ProfilePhoto
+                                src={senior.idPhoto || senior.profilePhotoPath}
+                                name={displayName}
+                                fallback={
+                                  <div className={`w-full h-full rounded-full flex items-center justify-center font-extrabold text-sm ${avatarColor}`}>
+                                    {initials}
+                                  </div>
+                                }
+                              />
+                            </div>
+                          ) : (
+                            <div className={`w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 border ${avatarColor} shadow-2xs`}>
+                              {initials}
+                            </div>
+                          )}
 
-                        <div className="min-w-0 flex-1">
-                          <h4 className="font-extrabold text-[13px] text-slate-900 tracking-tight leading-snug uppercase truncate">
-                            {displayName}
-                          </h4>
-                          <p className="text-[11px] font-semibold text-slate-400 mt-0.5 truncate tabular-nums">
-                            OSCA #{senior.oscaId || 'N/A'}
-                          </p>
-                          <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5 truncate">
-                            <MapPin size={11} className="text-slate-400 shrink-0" />
-                            <span>Brgy. {senior.barangay}</span>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-extrabold text-[13px] text-slate-900 tracking-tight leading-snug uppercase truncate">
+                              {displayName}
+                            </h4>
+                            <p className="text-[11px] font-semibold text-slate-400 mt-0.5 truncate tabular-nums">
+                              OSCA #{senior.oscaId || 'N/A'}
+                            </p>
+                            <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5 truncate">
+                              <MapPin size={11} className="text-slate-400 shrink-0" />
+                              <span>Brgy. {senior.barangay}</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FEF5EA] border border-[#FDE5CA] text-[#B85D19] font-bold text-[11px] whitespace-nowrap shadow-2xs">
-                          <Cake size={13} className="text-[#C25828]" strokeWidth={2.5} />
-                          <span>{senior.age} today</span>
-                        </span>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FEF5EA] border border-[#FDE5CA] text-[#B85D19] font-bold text-[11px] whitespace-nowrap shadow-2xs">
+                            <Cake size={13} className="text-[#C25828]" strokeWidth={2.5} />
+                            <span>{senior.age} today</span>
+                          </span>
 
-                        {isMale ? (
-                          <span className="px-2.5 py-1.5 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] font-extrabold text-[10px] tracking-wider uppercase whitespace-nowrap">
-                            MALE
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1.5 rounded-full bg-[#FDF2F8] border border-[#FCE7F3] text-[#DB2777] font-extrabold text-[10px] tracking-wider uppercase whitespace-nowrap">
-                            FEMALE
-                          </span>
-                        )}
+                          {isMale ? (
+                            <span className="px-2.5 py-1.5 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] font-extrabold text-[10px] tracking-wider uppercase whitespace-nowrap">
+                              MALE
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1.5 rounded-full bg-[#FDF2F8] border border-[#FCE7F3] text-[#DB2777] font-extrabold text-[10px] tracking-wider uppercase whitespace-nowrap">
+                              FEMALE
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              )}
+            </TransitionWrapper>
           </div>
 
           <div className="px-6 sm:px-8 py-3 bg-white border-t border-slate-100 flex items-center justify-end text-[11px] text-slate-500">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
-              <Cake size={13} className="text-amber-500" /> {celebrants.length} total celebrant{celebrants.length !== 1 ? 's' : ''} today
-            </span>
+            <TransitionWrapper
+              isLoading={birthdaysLoading}
+              animateContent={false}
+              className="!w-auto inline-flex"
+              skeleton={
+                <div className="inline-flex items-center gap-1.5">
+                  <Skeleton.Circle className="h-3 w-3" />
+                  <Skeleton.Text className="w-40 h-[16.5px] rounded-sm" />
+                </div>
+              }
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+                <Cake size={13} className="text-amber-500" /> {celebrants.length} total celebrant{celebrants.length !== 1 ? 's' : ''} today
+              </span>
+            </TransitionWrapper>
           </div>
         </div>
       </div>

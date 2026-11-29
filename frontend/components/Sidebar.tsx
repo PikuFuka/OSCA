@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ViewType, CurrentUser } from '../types';
 import { seniorsAPI } from '../services/api';
+import { buildHashRoute } from '../utils/viewRouting';
 
 interface SidebarProps {
   currentView: ViewType;
@@ -124,16 +125,25 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isOpen, toggleS
             {items.map((item) => {
               const Icon = item.icon;
               const isActive = currentView === item.id;
+              const href = buildHashRoute({ view: item.id });
               return (
-                <button
+                <a
                   key={item.id}
-                  onClick={() => setView(item.id)}
+                  href={href}
+                  onClick={(e) => {
+                    // Allow Ctrl/Cmd/Shift/middle-click to open this view in a new tab
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                      return;
+                    }
+                    e.preventDefault();
+                    setView(item.id);
+                  }}
                   className={`w-full flex items-center pl-[15px] pr-3 py-2.5 gap-3.5 overflow-hidden transition-colors duration-150 group relative
                     ${isActive 
                       ? 'bg-slate-50 text-slate-900 rounded-lg shadow-sm border border-slate-200/50' 
                       : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-lg border border-transparent'
                     }`}
-                  title={!isOpen ? item.label : ''}
+                  title={!isOpen ? `${item.label} (Ctrl+Click to open in new tab)` : 'Ctrl+Click to open in new tab'}
                 >
                   <div className="shrink-0 flex items-center justify-center">
                     <Icon 
@@ -152,7 +162,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isOpen, toggleS
                   {isActive && (
                     <div className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3px] bg-systemBlue rounded-r-full ${isOpen ? 'h-5' : 'h-6'}`} />
                   )}
-                </button>
+                </a>
               );
             })}
           </div>

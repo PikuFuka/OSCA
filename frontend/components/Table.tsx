@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
 import { authedUrl } from '../core/api/client';
 
@@ -69,16 +69,28 @@ export const TableAvatar = ({
 }) => {
   const [failed, setFailed] = useState(false);
   const url = authedUrl(photo);
+  const isDataUrl = Boolean(url?.startsWith('data:'));
+  const [loaded, setLoaded] = useState(isDataUrl);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    setFailed(false);
+    const img = imgRef.current;
+    setLoaded(isDataUrl || Boolean(img && img.complete && img.naturalWidth > 0));
+  }, [url, isDataUrl]);
+
   if (url && !failed) {
     return (
       <img
+        ref={imgRef}
         src={url}
         alt={name}
         loading="lazy"
         width={36}
         height={36}
+        onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
-        className={`w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-sm shrink-0 bg-slate-50 ${className}`}
+        className={`w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-sm shrink-0 bg-slate-100 transition-opacity duration-300 ease-out print:opacity-100 ${loaded ? 'opacity-100' : 'opacity-0'} ${className}`}
       />
     );
   }

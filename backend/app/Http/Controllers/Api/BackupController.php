@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\BackupExportJob;
 use App\Models\ActivityLog;
+use App\Models\BackgroundJob;
 use App\Models\Request as SeniorRequest;
 use App\Models\Senior;
 use Illuminate\Http\Request;
@@ -33,6 +35,27 @@ class BackupController extends Controller
         $port     = config('database.connections.mysql.port', 3306);
 
         $filename = 'osca_backup_' . date('Y-m-d_His') . '.sql';
+
+        if ($request->boolean('async') || $request->boolean('queue')) {
+            $job = BackgroundJob::create([
+                'user_id' => $user->id,
+                'type' => BackgroundJob::TYPE_BACKUP_EXPORT,
+                'label' => 'Database Backup (.sql)',
+                'status' => BackgroundJob::STATUS_QUEUED,
+                'progress' => 5,
+                'message' => 'Queued for background backup...',
+                'file_name' => $filename,
+            ]);
+
+            BackupExportJob::dispatch($user->id, $filename, $job->id, $request->ip());
+
+            return response()->json([
+                'queued' => true,
+                'job' => $job->fresh()->toApiArray(),
+                'message' => 'Database backup queued in the background.',
+            ], 202);
+        }
+
         $tempPath = storage_path('app/' . $filename);
 
         // Build mysqldump command

@@ -79,39 +79,83 @@ const ChartPlaceholder = ({
   </div>
 );
 
+const BirthdayCelebrantsSkeleton = ({ count = 4 }: { count?: number }) => (
+  <div
+    className="grid grid-cols-1 lg:grid-cols-2 gap-3.5"
+    aria-hidden="true"
+  >
+    {[...Array(count)].map((_, i) => (
+      <div
+        key={i}
+        className="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 min-w-0"
+      >
+        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+          <Skeleton.Circle className="w-12 h-12 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <Skeleton.Text className="w-2/3 h-[17.875px] rounded-sm" />
+            <Skeleton.Text className="mt-0.5 w-24 h-[16.5px] rounded-sm" />
+            <Skeleton.Text className="mt-0.5 w-28 h-[16.5px] rounded-sm" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Skeleton.Rect className="w-[88px] h-[30.5px] rounded-full" />
+          <Skeleton.Rect className="w-[62px] h-[30.5px] rounded-full" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+const TablePaginationSkeleton = () => (
+  <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/30 flex items-center justify-between">
+    <Skeleton.Text className="w-36 h-3" />
+    <div className="flex items-center gap-1.5">
+      <Skeleton.Rect className="w-8 h-8 rounded-lg" />
+      <Skeleton.Rect className="w-8 h-8 rounded-lg" />
+      <Skeleton.Rect className="w-8 h-8 rounded-lg" />
+      <Skeleton.Rect className="w-8 h-8 rounded-lg" />
+    </div>
+  </div>
+);
+
 const DashboardSkeleton = () => {
   return (
-    <div className="space-y-6 pb-16 bg-[#f8fafc] min-h-screen w-full">
-      <span className="sr-only">Loading dashboard data…</span>
-
-      {/* Utility / Control Bar */}
-      <div className="flex items-center justify-end gap-3">
-        <Skeleton.Rect className="w-[120px] h-[38px] rounded-lg border border-slate-200/70" />
-        <Skeleton.Rect className="w-[164px] h-[38px] rounded-lg border border-slate-200/70" />
-        <span className="hidden sm:block w-px h-6 bg-slate-200" />
-        <Skeleton.Rect className="w-[88px] h-[38px] rounded-lg border border-slate-200/70" />
+    <div
+      aria-hidden="true"
+      className="space-y-6 pb-16 bg-[#f8fafc] min-h-screen w-full"
+    >
+      {/* Utility / Control Bar — matches Dashboard's 2 selects (Year + Barangay) */}
+      <div className="flex items-center justify-end gap-3 mb-2">
+        <div className="flex items-center gap-2 bg-white px-3 py-2 border border-slate-200 h-9">
+          <Skeleton.Rect className="w-3.5 h-3.5 rounded-[3px] shrink-0" />
+          <Skeleton.Text className="w-[65px] h-3" />
+        </div>
+        <div className="flex items-center gap-2 bg-white px-3 py-2 border border-slate-200 h-9">
+          <Skeleton.Rect className="w-3.5 h-3.5 rounded-[3px] shrink-0" />
+          <Skeleton.Text className="w-[152px] h-3" />
+        </div>
       </div>
 
-      {/* Primary KPIs */}
+      {/* Primary KPIs — exact min-h-[212px] matching KPICard */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {[...Array(4)].map((_, i) => (
           <div
             key={i}
-            className="bg-white border border-slate-200 p-5 flex flex-col gap-4 w-full min-w-0 relative overflow-hidden"
+            className="bg-white border border-slate-200 p-5 flex flex-col gap-4 w-full min-w-0 min-h-[212px] relative overflow-hidden"
           >
             <div className="flex justify-between items-start w-full">
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <Skeleton.Text className="w-28 h-3 rounded" />
                 <Skeleton.Text className="w-20 h-8 rounded-md" />
               </div>
               <Skeleton.Rect className="w-10 h-10 rounded-lg shrink-0" />
             </div>
 
-            <div className="w-full h-10 mt-1">
+            <div className="w-full h-10 mt-2">
               <ChartPlaceholder variant="line" compact className="h-10 rounded-md" />
             </div>
 
-            <div className="flex items-center justify-end w-full pt-4 border-t border-slate-100 mt-1">
+            <div className="flex items-center justify-end w-full pt-4 border-t border-slate-100 mt-2">
               <Skeleton.Text className="w-24 h-2.5" />
             </div>
           </div>
@@ -169,7 +213,7 @@ const DashboardSkeleton = () => {
                   <Skeleton.Text className={`${i === 0 ? 'w-14' : 'w-10'} h-3`} />
                   <Skeleton.Text className="w-10 h-5 rounded" />
                 </div>
-                <Skeleton.Primitive className={`w-full h-2 ${i === 0 ? 'rounded-none' : 'rounded-none'}`} />
+                <Skeleton.Primitive className="w-full h-2.5 rounded-full" />
                 <div className="flex justify-end">
                   <Skeleton.Text className="w-8 h-2.5" />
                 </div>
@@ -202,47 +246,73 @@ const DashboardSkeleton = () => {
       {/* Geographic Heatmap */}
       <div className="bg-white rounded-[24px] border border-slate-200/70 shadow-sm overflow-hidden">
         <div className="px-6 sm:px-8 py-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Skeleton.Rect className="w-8 h-8 rounded-xl shrink-0" />
-            <Skeleton.Text className="w-40 h-4 rounded" />
-            <Skeleton.Rect className="hidden sm:block w-24 h-6 rounded-full" />
+          <div>
+            <div className="flex items-center gap-3">
+              <Skeleton.Rect className="w-8 h-8 rounded-xl shrink-0" />
+              <Skeleton.Text className="w-40 h-[22.5px] rounded-sm" />
+              <Skeleton.Badge className="hidden sm:inline-flex w-24 h-[25px] rounded-full" />
+            </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0 bg-slate-50/60 border border-slate-200 rounded-full px-3 py-1.5">
-            <Skeleton.Text className="w-6 h-2.5" />
+          <div className="flex items-center gap-3 shrink-0 bg-slate-50 border border-slate-200 rounded-full px-3 py-1.5">
+            <Skeleton.Text className="w-7 h-[15px] rounded-sm" />
             <Skeleton.Rect className="h-2 w-28 rounded-full" />
-            <Skeleton.Text className="w-7 h-2.5" />
+            <Skeleton.Text className="w-8 h-[15px] rounded-sm" />
           </div>
         </div>
 
         <div className="p-4 sm:p-6 bg-slate-50/40">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
-            {[...Array(12)].map((_, i) => (
-              <div
-                key={i}
-                className="relative rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between min-h-[116px] overflow-hidden"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <Skeleton.Rect className="w-8 h-5 rounded-md" />
-                  <Skeleton.Rect className="w-11 h-5 rounded-md" />
+            {[...Array(16)].map((_, i) => {
+              // Mirror the real grid: a wrapped barangay name in the middle
+              // row makes that row taller, so reproduce the same row rhythm.
+              const twoLineName = i >= 6 && i < 12;
+
+              return (
+                <div
+                  key={i}
+                  className="relative rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between text-left min-h-[116px] overflow-hidden"
+                >
+                  <div className="flex items-start justify-between gap-2 w-full">
+                    <span className="inline-flex items-center rounded-md border px-1.5 py-1 text-[10px] font-black tracking-widest leading-none bg-slate-100 border-slate-200">
+                      <Skeleton.Text className="w-3 h-2.5 rounded-sm" />
+                    </span>
+                    <span className="text-[10px] font-bold px-1.5 py-1 rounded-md bg-slate-50 border border-slate-200">
+                      <Skeleton.Text className="w-8 h-[15px] rounded-sm" />
+                    </span>
+                  </div>
+
+                  <div className="mt-3 w-full">
+                    <div className="text-[11px] font-extrabold leading-tight uppercase tracking-wide">
+                      <Skeleton.Text className="w-4/5 h-[13.75px] rounded-sm" />
+                      {twoLineName && (
+                        <Skeleton.Text className="w-3/5 h-[13.75px] rounded-sm" />
+                      )}
+                    </div>
+                    <div className="mt-2">
+                      <Skeleton.Text className="w-10 h-[22px] rounded-sm" />
+                    </div>
+                    <div className="mt-0.5">
+                      <Skeleton.Text className="w-14 h-[15px] rounded-sm" />
+                    </div>
+                  </div>
+
+                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-100">
+                    <Skeleton.Primitive
+                      className="h-full rounded-none"
+                      style={{ width: `${35 + (i % 6) * 10}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="mt-3 space-y-2">
-                  <Skeleton.Text className="w-4/5 h-2.5" />
-                  <Skeleton.Text className="w-14 h-6 rounded-md" />
-                  <Skeleton.Text className="w-16 h-2.5" />
-                </div>
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-100">
-                  <Skeleton.Primitive
-                    className="h-full rounded-none"
-                    style={{ width: `${35 + (i % 6) * 10}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
         <div className="px-6 sm:px-8 py-3 bg-white border-t border-slate-100 flex items-center justify-end">
-          <Skeleton.Text className="w-44 h-3" />
+          <div className="inline-flex items-center gap-1.5">
+            <Skeleton.Circle className="h-2 w-2" />
+            <Skeleton.Text className="w-44 h-[16.5px] rounded-sm" />
+          </div>
         </div>
       </div>
 
@@ -251,32 +321,19 @@ const DashboardSkeleton = () => {
         <div className="px-6 sm:px-8 py-6 border-b border-slate-100 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <Skeleton.Rect className="w-8 h-8 rounded-xl shrink-0" />
-            <Skeleton.Text className="w-56 h-4 rounded" />
-            <Skeleton.Rect className="w-28 h-6 rounded-full shrink-0" />
+            <Skeleton.Text className="w-56 h-[22.5px] rounded-sm" />
+            <Skeleton.Badge className="w-28 h-[25px] rounded-full shrink-0" />
           </div>
         </div>
 
         <div className="p-4 sm:p-6 bg-slate-50/40">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            {[...Array(4)].map((_, i) => (
-              <div
-                key={i}
-                className="bg-white border border-slate-200/90 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 min-w-0"
-              >
-                <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  <Skeleton.Circle className="w-12 h-12 shrink-0" />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <Skeleton.Text className="w-2/3 h-3.5" />
-                    <Skeleton.Text className="w-24 h-2.5" />
-                    <Skeleton.Text className="w-28 h-2.5" />
-                  </div>
-                </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <Skeleton.Rect className="w-[88px] h-7 rounded-full" />
-                  <Skeleton.Rect className="w-14 h-7 rounded-full" />
-                </div>
-              </div>
-            ))}
+          <BirthdayCelebrantsSkeleton count={4} />
+        </div>
+
+        <div className="px-6 sm:px-8 py-3 bg-white border-t border-slate-100 flex items-center justify-end">
+          <div className="inline-flex items-center gap-1.5">
+            <Skeleton.Circle className="h-3 w-3" />
+            <Skeleton.Text className="w-48 h-[16.5px] rounded-sm" />
           </div>
         </div>
       </div>
@@ -284,112 +341,128 @@ const DashboardSkeleton = () => {
   );
 };
 
-const RegistrySkeleton = () => {
+const RegistrySkeleton = ({
+  rows = 15,
+  withPagination = true,
+}: {
+  rows?: number;
+  withPagination?: boolean;
+}) => {
   return (
-    <table className="w-full text-left table-fixed">
-      <thead className="bg-slate-50/70">
-        <tr className="border-b border-slate-100">
-          <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[32%]">Member Identity</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[14%] text-center">Age / Locality</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[14%] text-center">Category</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[12%] text-center">Status</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[14%] text-center">Modified</th>
-          <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[14%] text-right">Actions</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-slate-50">
-        {[...Array(15)].map((_, i) => (
-          <tr key={i} className="bg-white">
-            {/* Identity */}
-            <td className="px-5 py-4">
-              <div className="flex items-center gap-3">
-                <Skeleton.Rect className="w-9 h-9 rounded-xl shrink-0" />
-                <div className="min-w-0 flex flex-col gap-1 w-full max-w-[200px]">
-                  <Skeleton.Text className="w-3/4 h-3.5" />
-                  <Skeleton.Text className="w-1/2 h-2.5" />
-                </div>
-              </div>
-            </td>
-            {/* Age / Locality */}
-            <td className="px-5 py-4 text-center">
-              <div className="flex flex-col items-center gap-1">
-                <Skeleton.Text className="w-8 h-3.5" />
-                <Skeleton.Text className="w-16 h-2.5" />
-              </div>
-            </td>
-            {/* Category */}
-            <td className="px-5 py-4">
-              <div className="flex items-center justify-center">
-                <Skeleton.Rect className="w-20 h-5 rounded-lg" />
-              </div>
-            </td>
-            {/* Status */}
-            <td className="px-5 py-4">
-              <div className="flex items-center justify-center">
-                <Skeleton.Rect className="w-16 h-5 rounded-full" />
-              </div>
-            </td>
-            {/* Modified */}
-            <td className="px-5 py-4 text-center">
-              <Skeleton.Text className="w-24 h-3.5 mx-auto" />
-            </td>
-            {/* Actions */}
-            <td className="px-6 py-4 text-right">
-              <div className="flex items-center justify-end gap-1">
-                {[...Array(4)].map((_, j) => (
-                   <Skeleton.Rect key={j} className="w-7 h-7 rounded-lg shrink-0" />
-                ))}
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left table-fixed">
+          <thead className="bg-slate-50/70">
+            <tr className="border-b border-slate-100">
+              <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[32%]">Member Identity</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[14%] text-center">Age / Locality</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[14%] text-center">Category</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[12%] text-center">Status</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[14%] text-center">Modified</th>
+              <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-[14%] text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50">
+            {[...Array(rows)].map((_, i) => (
+              <tr key={i} className="bg-white">
+                {/* Identity */}
+                <td className="px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <Skeleton.Rect className="w-9 h-9 rounded-xl shrink-0" />
+                    <div className="min-w-0 flex flex-col gap-1 w-full max-w-[200px]">
+                      <Skeleton.Text className="w-3/4 h-3.5" />
+                      <Skeleton.Text className="w-1/2 h-2.5" />
+                    </div>
+                  </div>
+                </td>
+                {/* Age / Locality */}
+                <td className="px-5 py-4 text-center">
+                  <div className="flex flex-col items-center gap-1">
+                    <Skeleton.Text className="w-8 h-3.5" />
+                    <Skeleton.Text className="w-16 h-2.5" />
+                  </div>
+                </td>
+                {/* Category */}
+                <td className="px-5 py-4">
+                  <div className="flex items-center justify-center">
+                    <Skeleton.Rect className="w-20 h-5 rounded-lg" />
+                  </div>
+                </td>
+                {/* Status */}
+                <td className="px-5 py-4">
+                  <div className="flex items-center justify-center">
+                    <Skeleton.Rect className="w-16 h-5 rounded-full" />
+                  </div>
+                </td>
+                {/* Modified */}
+                <td className="px-5 py-4 text-center">
+                  <Skeleton.Text className="w-24 h-3.5 mx-auto" />
+                </td>
+                {/* Actions */}
+                <td className="px-6 py-4 text-right">
+                  <div className="flex items-center justify-end gap-1">
+                    {[...Array(4)].map((_, j) => (
+                      <Skeleton.Rect key={j} className="w-7 h-7 rounded-lg shrink-0" />
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {withPagination && <TablePaginationSkeleton />}
+    </>
   );
 };
 
-const ApprovalSkeleton = () => {
+const ApprovalSkeleton = ({ rows = 8 }: { rows?: number }) => {
   return (
-    <table className="w-full text-left">
-      <thead className="bg-slate-50/70">
-        <tr className="border-b border-slate-100">
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Applicant</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">OSCA ID</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Request Type</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Reason</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Submitted</th>
-          <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Status</th>
-          <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-right">Actions</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-slate-50">
-        {[...Array(15)].map((_, i) => (
-          <tr key={i}>
-            <td className="px-5 py-4">
-              <div className="flex items-center gap-3">
-                <Skeleton.Rect className="w-9 h-9 rounded-xl shrink-0" />
-                <div className="min-w-0 flex flex-col gap-1">
-                  <Skeleton.Text className="w-32 h-3.5" />
-                  <Skeleton.Text className="w-16 h-2.5" />
-                </div>
-              </div>
-            </td>
-            <td className="px-5 py-4"><Skeleton.Text className="w-16 h-3.5" /></td>
-            <td className="px-5 py-4"><Skeleton.Rect className="w-24 h-6 rounded-lg" /></td>
-            <td className="px-5 py-4"><Skeleton.Rect className="w-20 h-6 rounded-lg" /></td>
-            <td className="px-5 py-4"><Skeleton.Text className="w-20 h-3.5" /></td>
-            <td className="px-5 py-4"><Skeleton.Rect className="w-20 h-6 rounded-full" /></td>
-            <td className="px-6 py-4 text-right">
-              <div className="flex items-center justify-end gap-1.5">
-                 {[...Array(2)].map((_, j) => (
-                    <Skeleton.Rect key={j} className="w-8 h-8 rounded-lg shrink-0" />
-                 ))}
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left">
+          <thead className="bg-slate-50/70">
+            <tr className="border-b border-slate-100">
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Applicant</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center">OSCA ID</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center">Request Type</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center">Reason</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center">Submitted</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center">Status</th>
+              <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50">
+            {[...Array(rows)].map((_, i) => (
+              <tr key={i}>
+                <td className="px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <Skeleton.Rect className="w-9 h-9 rounded-xl shrink-0" />
+                    <div className="min-w-0 flex flex-col gap-1">
+                      <Skeleton.Text className="w-32 h-3.5" />
+                      <Skeleton.Text className="w-16 h-2.5" />
+                    </div>
+                  </div>
+                </td>
+                <td className="px-5 py-4 text-center"><Skeleton.Text className="w-16 h-3.5 mx-auto" /></td>
+                <td className="px-5 py-4"><div className="flex justify-center"><Skeleton.Rect className="w-24 h-6 rounded-lg" /></div></td>
+                <td className="px-5 py-4"><div className="flex justify-center"><Skeleton.Rect className="w-20 h-6 rounded-lg" /></div></td>
+                <td className="px-5 py-4 text-center"><Skeleton.Text className="w-20 h-3.5 mx-auto" /></td>
+                <td className="px-5 py-4"><div className="flex justify-center"><Skeleton.Rect className="w-20 h-6 rounded-full" /></div></td>
+                <td className="px-6 py-4 text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    {[...Array(2)].map((_, j) => (
+                      <Skeleton.Rect key={j} className="w-8 h-8 rounded-lg shrink-0" />
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <TablePaginationSkeleton />
+    </>
   );
 };
 
@@ -576,93 +649,106 @@ const FormSkeleton = () => {
   );
 };
 
+const AccountTableSkeleton = ({ rows = 8 }: { rows?: number }) => (
+  <>
+    <div className="overflow-x-auto flex-1">
+      <table className="w-full text-left table-fixed">
+        <thead className="bg-slate-50/70">
+          <tr className="border-b border-slate-100 text-[10px] font-bold tracking-[0.15em] text-slate-400 uppercase">
+            <th className="px-6 py-4 w-[34%]">Account Identity</th>
+            <th className="px-5 py-4 w-[14%] text-center">Access Role</th>
+            <th className="px-5 py-4 w-[22%] text-center">Assigned Unit/Area</th>
+            <th className="px-5 py-4 w-[14%] text-center">Status</th>
+            <th className="px-6 py-4 w-[16%] text-right">Settings</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-50">
+          {[...Array(rows)].map((_, i) => (
+            <tr key={i}>
+              <td className="px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Skeleton.Rect className="w-9 h-9 rounded-xl shrink-0" />
+                  <div className="w-full max-w-[180px]">
+                    <Skeleton.Text className="w-3/4 h-3.5 mb-1" />
+                    <Skeleton.Text className="w-1/2 h-2.5" />
+                  </div>
+                </div>
+              </td>
+              <td className="px-5 py-4"><div className="flex justify-center"><Skeleton.Rect className="w-16 h-5 rounded-lg" /></div></td>
+              <td className="px-5 py-4"><Skeleton.Text className="w-20 h-3 mx-auto" /></td>
+              <td className="px-5 py-4"><div className="flex justify-center"><Skeleton.Rect className="w-16 h-5 rounded-full" /></div></td>
+              <td className="px-6 py-4"><div className="flex justify-end"><Skeleton.Rect className="w-7 h-7 rounded-lg" /></div></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <TablePaginationSkeleton />
+  </>
+);
+
 const AccountSkeleton = ({ isAdmin = false }: { isAdmin?: boolean }) => {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-           <Skeleton.Text className="w-64 h-9 mb-1.5" />
-           <Skeleton.Text className="w-80 h-3.5" />
+    <div className="space-y-8">
+      {isAdmin && (
+        <div className="flex justify-end">
+          <Skeleton.Button className="w-44 h-10 rounded-xl" />
         </div>
-        {isAdmin && <Skeleton.Button className="w-44 h-11 rounded-2xl" />}
-      </div>
+      )}
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
-        {/* Tab Navigation Skeleton */}
-        <div className="px-4 sm:px-6 py-3 border-b border-slate-100 flex gap-2 bg-slate-50/50">
-          {[...Array(4)].map((_, i) => (
-             <Skeleton.Rect key={i} className="w-28 h-8 rounded-full" />
-          ))}
-        </div>
-        
-        {/* Search Bar Skeleton */}
-        <div className="px-6 py-4 border-b border-slate-100 bg-white flex items-center gap-3">
-          <Skeleton.Rect className="w-full max-w-[360px] h-[42px] rounded-xl" />
-          <Skeleton.Text className="w-16 h-3 ml-auto hidden sm:block" />
+        {/* Single compact Filters + Search bar matching Account.tsx */}
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-100 bg-slate-50/50 flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="flex flex-nowrap overflow-x-auto gap-2 no-scrollbar shrink-0">
+            {[...Array(4)].map((_, i) => (
+              <Skeleton.Rect key={i} className="w-28 h-8 rounded-full" />
+            ))}
+          </div>
+          <Skeleton.Rect className="w-full lg:w-[300px] lg:ml-auto h-[38px] rounded-full shrink-0" />
         </div>
 
-        {/* Table Skeleton */}
-        <div className="overflow-x-auto flex-1">
-          <table className="w-full text-left table-fixed">
-            <thead className="bg-slate-50/70">
-              <tr className="border-b border-slate-100 text-[10px] font-bold tracking-[0.15em] text-slate-400 uppercase">
-                <th className="px-6 py-4 w-[34%]">Account Identity</th>
-                <th className="px-5 py-4 w-[14%] text-center">Access Role</th>
-                <th className="px-5 py-4 w-[22%] text-center">Assigned Unit/Area</th>
-                <th className="px-5 py-4 w-[14%] text-center">Status</th>
-                <th className="px-6 py-4 w-[16%] text-right">Settings</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {[...Array(15)].map((_, i) => (
-                <tr key={i}>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <Skeleton.Rect className="w-9 h-9 rounded-xl shrink-0" />
-                      <div className="w-full max-w-[180px]">
-                        <Skeleton.Text className="w-3/4 h-3.5 mb-1" />
-                        <Skeleton.Text className="w-1/2 h-2.5" />
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-4"><div className="flex justify-center"><Skeleton.Rect className="w-16 h-5 rounded-lg" /></div></td>
-                  <td className="px-5 py-4"><Skeleton.Text className="w-20 h-3 mx-auto" /></td>
-                  <td className="px-5 py-4"><div className="flex justify-center"><Skeleton.Rect className="w-16 h-5 rounded-full" /></div></td>
-                  <td className="px-6 py-4"><div className="flex justify-end"><Skeleton.Rect className="w-7 h-7 rounded-lg" /></div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        
-        {/* Pagination Skeleton */}
-        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/30 flex items-center justify-between">
-           <Skeleton.Text className="w-32 h-3" />
-           <div className="flex items-center gap-1.5">
-             <Skeleton.Rect className="w-8 h-8 rounded-lg" />
-             <Skeleton.Text className="w-16 h-3" />
-             <Skeleton.Rect className="w-8 h-8 rounded-lg" />
-           </div>
-        </div>
+        <AccountTableSkeleton rows={8} />
       </div>
     </div>
   );
 };
 
-const ReportSkeleton = () => {
-  const columns = ['Full Name', 'Address', 'Sex', 'Birthday', 'Age', 'OSCA ID', 'RRN No', 'Pension'];
+const REPORT_COLUMNS = ['Full Name', 'Address', 'Sex', 'Birthday', 'Age', 'OSCA ID', 'RRN No', 'Pension'];
 
+const ReportTableSkeleton = ({ rows = 10 }: { rows?: number }) => (
+  <>
+    <div className="overflow-x-auto">
+      <table className="w-full text-left">
+        <thead className="bg-slate-50 border-b border-slate-200">
+          <tr className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+            {REPORT_COLUMNS.map((col, idx) => (
+              <th key={idx} className="px-8 py-4">{col}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-50">
+          {[...Array(rows)].map((_, i) => (
+            <tr key={i}>
+              {REPORT_COLUMNS.map((_, cIdx) => (
+                <td key={cIdx} className="px-8 py-5">
+                  <Skeleton.Text className={cIdx === 1 ? 'w-48 h-4' : 'w-24 h-4'} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <TablePaginationSkeleton />
+  </>
+);
+
+const ReportSkeleton = () => {
   return (
     <div className="space-y-8 pb-12 relative">
-      {/* Header Skeleton */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <Skeleton.Text className="w-80 h-9 mb-1.5" />
-          <Skeleton.Text className="w-64 h-3.5" />
-        </div>
-        <div className="flex items-center gap-3">
-          <Skeleton.Button className="w-full sm:w-52 h-11 rounded-xl" />
-        </div>
+      {/* Action Bar Skeleton — matches ReportView's right-aligned Export button */}
+      <div className="flex items-center justify-end gap-4">
+        <Skeleton.Button className="w-full sm:w-52 h-10 rounded-xl" />
       </div>
 
       <div className="grid grid-cols-1 gap-8">
@@ -688,29 +774,8 @@ const ReportSkeleton = () => {
                 <Skeleton.Rect className="w-40 h-10 rounded-xl" />
               </div>
             </div>
-            
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-slate-50 border-b border-slate-200">
-                  <tr className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
-                    {columns.map((col, idx) => (
-                      <th key={idx} className="px-8 py-4">{col}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {[...Array(15)].map((_, i) => (
-                    <tr key={i}>
-                      {columns.map((_, cIdx) => (
-                        <td key={cIdx} className="px-8 py-5">
-                          <Skeleton.Text className={cIdx === 1 ? 'w-48 h-4' : 'w-24 h-4'} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+
+            <ReportTableSkeleton rows={15} />
           </div>
         </div>
       </div>
@@ -804,6 +869,8 @@ const UserDashboardSkeleton = () => {
 };
 
 export {
+  BirthdayCelebrantsSkeleton,
+  TablePaginationSkeleton,
   DashboardSkeleton,
   RegistrySkeleton,
   ApprovalSkeleton,
@@ -812,7 +879,9 @@ export {
   HistoryLogSkeleton,
   UserReviewSkeleton,
   FormSkeleton,
+  AccountTableSkeleton,
   AccountSkeleton,
+  ReportTableSkeleton,
   ReportSkeleton,
   UserDashboardSkeleton,
 };

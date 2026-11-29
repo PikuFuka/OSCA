@@ -145,7 +145,7 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
   return (
     <TransitionWrapper isLoading={isDataLoading} skeleton={<UserDashboardSkeleton />} animateContent={false}>
       {!isDataLoading && (
-        <div className="space-y-8 pb-12 stagger-sequence">
+        <div className="space-y-8 pb-12">
       {/* Welcome Section */}
       <div className="bg-gradient-to-r from-systemBlue to-blue-600 rounded-[2.5rem] p-8 md:p-12 text-white shadow-xl shadow-blue-900/10 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full opacity-60 -mr-16 -mt-16"></div>
