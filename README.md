@@ -21,7 +21,9 @@
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-> [TODO: add screenshot of the Registry and the ID Studio]
+<p align="center">
+  <img src="docs/assets/generate-member-id.jpg" alt="OSCA Management — Members &amp; Generate Member ID" width="100%" />
+</p>
 
 ## Table of Contents
 
