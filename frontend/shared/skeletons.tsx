@@ -1,11 +1,11 @@
 import React from 'react';
 import Skeleton from '../components/Skeleton';
 
-// Lightweight skeletons that live in the main bundle — used as Suspense fallback
+// Lightweight skeletons kept in the main bundle.
 // Dimensions match the final tables to avoid layout shift (auto-height, same padding/rows)
 
 export const DashboardFallback = () => (
-  <div className="space-y-5">
+  <div className="space-y-5 skeleton-pulse">
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2">
       <div><Skeleton.Text className="w-48 h-7 mb-1.5" /><Skeleton.Text className="w-64 h-3.5" /></div>
       <div className="flex items-center gap-3"><Skeleton.Rect className="w-28 h-9" /><Skeleton.Rect className="w-36 h-9" /></div>
@@ -17,7 +17,7 @@ export const DashboardFallback = () => (
 );
 
 export const RegistryFallback = () => (
-  <div className="space-y-6">
+  <div className="space-y-6 skeleton-pulse">
     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
       <div><Skeleton.Text className="w-56 h-8 mb-2" /><Skeleton.Text className="w-40 h-3" /></div>
       <div className="flex gap-3"><Skeleton.Rect className="w-[320px] h-11 rounded-xl" /><Skeleton.Rect className="w-[180px] h-11 rounded-xl" /></div>
@@ -38,7 +38,7 @@ export const RegistryFallback = () => (
 );
 
 export const ApprovalFallback = () => (
-  <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+  <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden skeleton-pulse">
     <div className="overflow-x-auto">
       <table className="w-full text-left">
         <thead><tr className="border-b border-slate-100"><th className="px-6 py-4"><Skeleton.Text className="w-24 h-3" /></th><th className="px-5 py-4"><Skeleton.Text className="w-16 h-3" /></th><th className="px-5 py-4"><Skeleton.Rect className="w-20 h-5 rounded-lg" /></th><th className="px-6 py-4"><Skeleton.Rect className="w-16 h-5 rounded-lg" /></th></tr></thead>
@@ -57,7 +57,7 @@ export const HistoryFallback = RegistryFallback;
 export const ReportFallback = RegistryFallback;
 
 export const GenericFallback = () => (
-  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 min-h-[400px] flex flex-col gap-4">
+  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 min-h-[400px] flex flex-col gap-4 skeleton-pulse">
     <Skeleton.Text className="w-48 h-6" />
     <Skeleton.Rect className="w-full h-32 rounded-xl" />
     <div className="grid grid-cols-3 gap-4"><Skeleton.Rect className="h-24 rounded-xl" /><Skeleton.Rect className="h-24 rounded-xl" /><Skeleton.Rect className="h-24 rounded-xl" /></div>

@@ -26,14 +26,27 @@ export default defineConfig(({ mode }) => {
         chunkSizeWarningLimit: 600,
         rollupOptions: {
           output: {
-            manualChunks: {
-              // Note: react/react-dom stay in the index chunk (shared by all views) —
-              // explicit chunking here produces an empty chunk warning.
-              charts: ['recharts'],
-              icons: ['lucide-react'],
-              // Heavy ML libs — loaded only when ID photo editor opens
-              mediapipe: ['@mediapipe/selfie_segmentation', '@mediapipe/tasks-vision'],
-              imaging: ['@imgly/background-removal', 'onnxruntime-web'],
+            manualChunks(id) {
+              if (!id.includes('node_modules')) return undefined;
+              if (
+                id.includes('recharts') ||
+                id.includes('d3-') ||
+                id.includes('victory-vendor')
+              ) {
+                return 'charts';
+              }
+              if (id.includes('@mediapipe')) {
+                return 'mediapipe';
+              }
+              if (id.includes('lucide-react')) {
+                return 'icons';
+              }
+              if (
+                /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)
+              ) {
+                return 'react-vendor';
+              }
+              return undefined;
             },
           },
         },

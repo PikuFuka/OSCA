@@ -194,7 +194,7 @@ export const EmptyTableRow = ({
 }) => (
   <tr>
     <td colSpan={colSpan} className="px-6 py-20 text-center">
-      <div className="flex flex-col items-center justify-center">
+      <div className="flex flex-col items-center justify-center motion-state-in">
         <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mb-4">
           <Inbox size={26} className="text-slate-300" />
         </div>
@@ -289,6 +289,7 @@ export const TablePagination = ({
       <div className="flex items-center gap-1.5">
         <button
           type="button"
+          aria-label="Previous page"
           onClick={() => onPage(Math.max(1, page - 1))}
           disabled={page <= 1}
           className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
@@ -299,6 +300,7 @@ export const TablePagination = ({
           <button
             key={pageNum}
             type="button"
+            aria-current={page === pageNum ? 'page' : undefined}
             onClick={() => onPage(pageNum)}
             className={`w-8 h-8 rounded-lg text-[12px] font-bold transition-colors duration-150 flex items-center justify-center ${
               page === pageNum
@@ -311,6 +313,7 @@ export const TablePagination = ({
         ))}
         <button
           type="button"
+          aria-label="Next page"
           onClick={() => onPage(Math.min(totalPages, page + 1))}
           disabled={page >= totalPages}
           className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-systemBlue hover:text-systemBlue transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"

@@ -18,6 +18,7 @@ import Skeleton from './Skeleton';
 import { FormSkeleton } from './skeletons';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
 import { DRAFT_KEY_PREFIX } from '../utils/draftStorage';
+import { Collapse } from '../motion';
 
 interface FormProps {
   onSuccess: () => void;
@@ -276,7 +277,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
       transform: `translate3d(${offsetX}px, 0, 0)`,
       boxShadow: isCurrent ? '0 12px 40px -12px rgba(0,0,0,0.08)' : 'none',
       pointerEvents: isCurrent ? 'auto' : 'none',
-      transition: `transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ${isCurrent ? '0s' : '260ms'}`,
+      transition: `transform var(--motion-slow) var(--ease-out), opacity var(--motion-base) var(--ease-out), visibility 0s linear ${isCurrent ? '0ms' : 'var(--motion-base)'}`,
     };
   };
 
@@ -826,7 +827,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 stagger-sequence">
           <button 
             onClick={() => handleStart('new')} 
-            className="group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-systemBlue transition-[transform,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] text-left shadow-sm hover:shadow-xl hover:shadow-systemBlue/10 hover:-translate-y-1 flex flex-col h-full"
+            className="motion-lift group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-systemBlue transition-colors duration-base ease-out text-left shadow-sm flex flex-col h-full"
           >
             <div className="w-10 h-10 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center mb-5 group-hover:bg-blue-50 group-hover:text-systemBlue transition-colors border border-slate-100 group-hover:border-blue-100">
               <UserPlus size={18} />
@@ -842,7 +843,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
 
           <button 
             onClick={() => handleStart('existing')} 
-            className="group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-emerald-500 transition-[transform,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] text-left shadow-sm hover:shadow-xl hover:shadow-emerald-500/10 hover:-translate-y-1 flex flex-col h-full"
+            className="motion-lift group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-emerald-500 transition-colors duration-base ease-out text-left shadow-sm flex flex-col h-full"
           >
             <div className="w-10 h-10 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center mb-5 group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors border border-slate-100 group-hover:border-emerald-100">
               <UserCheck size={18} />
@@ -1032,6 +1033,34 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
           <ProgressStep num={5} title="REVIEW" icon={CheckCircle} isActive={step === 5} isCompleted={false} />
         </div>
       </div>
+
+      <Collapse open={errors.length > 0} className="mx-auto w-[min(980px,94vw)] max-w-full">
+        <div
+          role="alert"
+          className="mb-2 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3.5 text-rose-800 shadow-sm flex items-start justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle size={17} className="text-rose-600 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-rose-700">
+                Please review step {step}
+              </p>
+              <ul className="mt-1 space-y-0.5 text-xs font-semibold text-rose-600 list-disc pl-4">
+                {errors.map((err, i) => (
+                  <li key={i}>{err}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrors([])}
+            className="text-[11px] font-bold text-rose-500 hover:text-rose-800 px-2 py-1 rounded-lg hover:bg-rose-100/70 shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      </Collapse>
 
       <form onSubmit={handleSubmit} className="w-full" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove}>
         <div style={getTrackStyle()}>

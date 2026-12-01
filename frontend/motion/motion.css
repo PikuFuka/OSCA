@@ -1,0 +1,638 @@
+/* ==========================================================================
+   OSCA Motion System: single source of truth for timing, easing & keyframes.
+
+   Performance & motion principles
+   - Only `opacity` and transforms (`transform`, `translate`, `scale`) animate.
+   - Never animate width / height / top / left / margin.
+   - No universal `*` descendant selectors during transitions (avoids full-tree
+     style recalculations).
+   - Skeletons animate ONE single outer container layer (`opacity`) instead of
+     hundreds of per-bone gradient layers, holding a steady 60fps on office PCs.
+   - JS mirrors live in `motion/tokens.ts` (kept in sync by motion.test.tsx).
+   ========================================================================== */
+
+:root {
+  --motion-instant: 80ms;
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-page: 360ms;
+  --motion-emphasis: 460ms;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --stagger-step: 30ms;
+
+  --motion-distance-sm: 4px;
+  --motion-distance: 8px;
+  --motion-distance-lg: 14px;
+  --motion-scale-from: 0.96;
+
+  --focus-ring-color: #2563eb;
+  --focus-ring-soft: rgba(37, 99, 235, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   Keyframes (one set, reused everywhere — transform + opacity only)
+   -------------------------------------------------------------------------- */
+
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes motion-rise-in {
+  from { opacity: 0; transform: translate3d(0, var(--motion-distance), 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes motion-scale-in {
+  from { opacity: 0; transform: translate3d(0, var(--motion-distance), 0) scale3d(var(--motion-scale-from), var(--motion-scale-from), 1); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+}
+
+@keyframes motion-scale-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  to { opacity: 0; transform: translate3d(0, var(--motion-distance-sm), 0) scale3d(0.98, 0.98, 1); }
+}
+
+@keyframes motion-pop-in {
+  from { opacity: 0; transform: translate3d(0, calc(var(--motion-distance-sm) * -1), 0) scale3d(0.97, 0.97, 1); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+}
+
+@keyframes motion-pop-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  to { opacity: 0; transform: translate3d(0, calc(var(--motion-distance-sm) * -1), 0) scale3d(0.98, 0.98, 1); }
+}
+
+@keyframes motion-toast-in {
+  from { opacity: 0; transform: translate3d(0, calc(var(--motion-distance-lg) * -1), 0) scale3d(0.98, 0.98, 1); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+}
+
+@keyframes motion-toast-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  to { opacity: 0; transform: translate3d(0, calc(var(--motion-distance) * -1), 0) scale3d(0.97, 0.97, 1); }
+}
+
+@keyframes motion-enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), 1);
+  }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+}
+
+/* Single-layer GPU skeleton breathing shimmer (1 layer for an entire skeleton
+   instead of 200+ per-bone gradient layers). */
+@keyframes motion-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.56; }
+}
+
+@keyframes motion-progress-shrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* Left-to-right clip reveal for KPI sparklines (matches Recharts' sweep
+   without stroke-dasharray + non-scaling-stroke pixel-dash artifacts). */
+@keyframes motion-spark-reveal {
+  from { clip-path: inset(0 100% 0 0); opacity: 0.45; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+
+/* Dashboard chart plot animations — pure GPU clip/transform, zero JS rAF. */
+@keyframes chart-sweep-x {
+  from { clip-path: inset(-12px 100% -12px -12px); opacity: 0.3; }
+  to { clip-path: inset(-12px -12px -12px -12px); opacity: 1; }
+}
+
+@keyframes chart-bar-grow-x {
+  from { transform: scale3d(0.02, 1, 1); opacity: 0; }
+  to { transform: scale3d(1, 1, 1); opacity: 1; }
+}
+
+@keyframes chart-bar-grow-y {
+  from { transform: scale3d(1, 0.02, 1); opacity: 0; }
+  to { transform: scale3d(1, 1, 1); opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   Interactive feedback: tactile press & GPU card lift
+   -------------------------------------------------------------------------- */
+
+button:not(:disabled):active,
+[role='button']:not([aria-disabled='true']):active,
+.motion-press:active {
+  scale: 0.97;
+  transition: scale var(--motion-instant) var(--ease-out);
+}
+
+.motion-lift {
+  transition:
+    translate var(--motion-base) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .motion-lift:hover {
+    translate: 0 -2px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Keyboard focus: always visible, never shown for mouse clicks.
+   -------------------------------------------------------------------------- */
+
+:where(a, button, summary, [role='button'], [role='tab'], [role='menuitem'], [role='option'], [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--focus-ring-color) !important;
+  outline-offset: 2px !important;
+}
+
+:where(input, select, textarea):focus-visible {
+  box-shadow: 0 0 0 3px var(--focus-ring-soft) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Reusable entrance utilities
+   -------------------------------------------------------------------------- */
+
+.motion-fade-in {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) backwards;
+}
+
+.motion-rise-in {
+  animation: motion-rise-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+.motion-scale-in {
+  animation: motion-scale-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+.motion-state-in {
+  animation: motion-rise-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+.motion-message-in {
+  animation: motion-pop-in var(--motion-base) var(--ease-out) backwards;
+}
+
+/* GPU-composited chart entrances (replaces main-thread Recharts SVG JS redraws). */
+.chart-enter {
+  animation: motion-rise-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+.sparkline-reveal {
+  animation: motion-spark-reveal var(--motion-emphasis) var(--ease-out) backwards;
+}
+
+/* Registration Velocity (AreaChart): smooth left-to-right curve + area sweep. */
+.chart-anim-area .recharts-area {
+  animation: chart-sweep-x var(--motion-emphasis) var(--ease-out) 140ms backwards;
+}
+
+.chart-anim-area .recharts-area-dots {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) 320ms backwards;
+}
+
+.chart-anim-area .recharts-reference-line {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) 360ms backwards;
+}
+
+/* Peak Ages (horizontal BarChart): staggered bars growing cleanly from Y-axis. */
+.chart-anim-bars-x .recharts-bar-rectangle {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: chart-bar-grow-x var(--motion-emphasis) var(--ease-out) backwards;
+  animation-delay: calc(150ms + var(--bar-i, 0) * 24ms);
+}
+
+/* Demographic Age Brackets (vertical BarChart): staggered columns rising from X-axis. */
+.chart-anim-bars-y .recharts-bar-rectangle {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: chart-bar-grow-y var(--motion-emphasis) var(--ease-out) backwards;
+  animation-delay: calc(160ms + var(--bar-i, 0) * 36ms);
+}
+
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(1),
+.chart-anim-bars-y .recharts-bar-rectangle:nth-child(1) { --bar-i: 0; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(2),
+.chart-anim-bars-y .recharts-bar-rectangle:nth-child(2) { --bar-i: 1; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(3),
+.chart-anim-bars-y .recharts-bar-rectangle:nth-child(3) { --bar-i: 2; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(4),
+.chart-anim-bars-y .recharts-bar-rectangle:nth-child(4) { --bar-i: 3; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(5),
+.chart-anim-bars-y .recharts-bar-rectangle:nth-child(5) { --bar-i: 4; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(6),
+.chart-anim-bars-y .recharts-bar-rectangle:nth-child(6) { --bar-i: 5; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(7),
+.chart-anim-bars-y .recharts-bar-rectangle:nth-child(7) { --bar-i: 6; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(8),
+.chart-anim-bars-y .recharts-bar-rectangle:nth-child(8) { --bar-i: 7; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(9) { --bar-i: 8; }
+.chart-anim-bars-x .recharts-bar-rectangle:nth-child(10) { --bar-i: 9; }
+
+/* Mortality Variance (LineChart): smooth left-to-right rose line draw + dots. */
+.chart-anim-line .recharts-line {
+  animation: chart-sweep-x var(--motion-emphasis) var(--ease-out) 200ms backwards;
+}
+
+.chart-anim-line .recharts-line-dots {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) 380ms backwards;
+}
+
+/* Hold chart animations until below-the-fold <Reveal> enters view or skeleton clears. */
+.motion-reveal[data-reveal='pending'] .chart-anim-bars-y .recharts-bar-rectangle,
+.motion-reveal[data-reveal='pending'] .chart-anim-line .recharts-line,
+.motion-reveal[data-reveal='pending'] .chart-anim-line .recharts-line-dots,
+.transition-content-layer--preparing .sparkline-reveal,
+.transition-content-layer--preparing .chart-anim-area .recharts-area,
+.transition-content-layer--preparing .chart-anim-area .recharts-area-dots,
+.transition-content-layer--preparing .chart-anim-area .recharts-reference-line,
+.transition-content-layer--preparing .chart-anim-bars-x .recharts-bar-rectangle,
+.transition-content-layer--preparing .chart-anim-bars-y .recharts-bar-rectangle,
+.transition-content-layer--preparing .chart-anim-line .recharts-line,
+.transition-content-layer--preparing .chart-anim-line .recharts-line-dots {
+  animation: none !important;
+  opacity: 0;
+}
+
+/* Staggered children. Capped strictly at 6 simultaneous layers. */
+.motion-stagger > *,
+.stagger-sequence > * {
+  animation: motion-rise-in var(--motion-slow) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 6) * var(--stagger-step));
+}
+
+.motion-stagger > :nth-child(1), .stagger-sequence > :nth-child(1) { --i: 0; }
+.motion-stagger > :nth-child(2), .stagger-sequence > :nth-child(2) { --i: 1; }
+.motion-stagger > :nth-child(3), .stagger-sequence > :nth-child(3) { --i: 2; }
+.motion-stagger > :nth-child(4), .stagger-sequence > :nth-child(4) { --i: 3; }
+.motion-stagger > :nth-child(5), .stagger-sequence > :nth-child(5) { --i: 4; }
+.motion-stagger > :nth-child(6), .stagger-sequence > :nth-child(6) { --i: 5; }
+
+.motion-stagger > :nth-child(n + 7),
+.stagger-sequence > :nth-child(n + 7) {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) backwards;
+  animation-delay: calc(6 * var(--stagger-step));
+}
+
+/* Table rows: single light opacity wave (no per-row transform layers). */
+tbody.motion-stagger > tr:nth-child(n),
+tbody.stagger-sequence > tr:nth-child(n) {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 10ms);
+}
+
+tbody.motion-stagger > tr:nth-child(n + 7),
+tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
+
+/* One-time scroll reveal (see motion/Reveal.tsx). */
+.motion-reveal[data-reveal='pending'] {
+  opacity: 0;
+  transform: translate3d(0, var(--motion-distance-lg), 0);
+}
+
+.motion-reveal[data-reveal='shown'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--motion-page) var(--ease-out),
+    transform var(--motion-page) var(--ease-out);
+}
+
+/* Collapse / expand: opacity + slide only (never animates height). */
+.motion-collapse[data-state='open'] {
+  animation: motion-pop-in var(--motion-base) var(--ease-out) backwards;
+}
+
+.motion-collapse[data-state='closed'] {
+  animation: motion-fade-out var(--motion-fast) var(--ease-in) both;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   Presence: enter AND exit, driven by `data-state` from usePresence().
+   -------------------------------------------------------------------------- */
+
+.motion-backdrop[data-state='open'],
+.modal-backdrop-in {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) backwards;
+}
+
+.motion-backdrop[data-state='closed'] {
+  animation: motion-fade-out var(--motion-base) var(--ease-in) both;
+  pointer-events: none;
+}
+
+.motion-dialog {
+  contain: layout style;
+}
+
+.motion-dialog[data-state='open'],
+.modal-panel-in {
+  animation: motion-scale-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+.motion-dialog[data-state='closed'] {
+  animation: motion-scale-out var(--motion-base) var(--ease-in) both;
+}
+
+.motion-popover {
+  transform-origin: var(--motion-origin, top right);
+  contain: layout style;
+}
+
+.motion-popover[data-state='open'] {
+  animation: motion-pop-in var(--motion-base) var(--ease-out) backwards;
+}
+
+.motion-popover[data-state='closed'] {
+  animation: motion-pop-out var(--motion-fast) var(--ease-in) both;
+  pointer-events: none;
+}
+
+.motion-toast[data-state='open'],
+.toast-enter {
+  animation: motion-toast-in var(--motion-slow) var(--ease-spring) backwards;
+}
+
+.motion-toast[data-state='closed'],
+.toast-exit {
+  animation: motion-toast-out var(--motion-base) var(--ease-in) both;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   Route / page transitions
+   -------------------------------------------------------------------------- */
+
+.app-view {
+  animation: motion-rise-in var(--motion-page) var(--ease-standard) backwards;
+  --motion-distance: 6px;
+}
+
+.form-header-enter {
+  animation: motion-rise-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+.form-step-rail {
+  animation: motion-fade-in var(--motion-slow) var(--ease-out) var(--stagger-step) backwards;
+}
+
+.signup-entry-shell {
+  animation: motion-rise-in var(--motion-page) var(--ease-out) backwards;
+}
+
+.signup-entry-header {
+  animation: motion-scale-in var(--motion-page) var(--ease-out) calc(2 * var(--stagger-step)) backwards;
+}
+
+.signup-entry-card {
+  animation: motion-rise-in var(--motion-page) var(--ease-out) calc(4 * var(--stagger-step)) backwards;
+}
+
+.app-splash-exit {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-page) var(--ease-standard);
+}
+
+/* --------------------------------------------------------------------------
+   Tailwind-animate compatible API (`animate-in fade-in zoom-in-95 ...`)
+   -------------------------------------------------------------------------- */
+
+.animate-in {
+  animation: motion-enter var(--motion-slow) var(--ease-out) backwards;
+}
+
+.animate-in.duration-150 { animation-duration: var(--motion-fast); }
+.animate-in.duration-200 { animation-duration: var(--motion-base); }
+.animate-in.duration-300 { animation-duration: var(--motion-slow); }
+.animate-in.duration-500,
+.animate-in.duration-700 { animation-duration: var(--motion-page); }
+.animate-in.delay-200 { animation-delay: calc(4 * var(--stagger-step)); }
+
+.fade-in { --tw-enter-opacity: 0; }
+.zoom-in-95 { --tw-enter-scale: 0.95; }
+.slide-in-from-top-2 { --tw-enter-translate-y: calc(var(--motion-distance) * -1); }
+.slide-in-from-top-4 { --tw-enter-translate-y: calc(var(--motion-distance-lg) * -1); }
+.slide-in-from-bottom-2 { --tw-enter-translate-y: var(--motion-distance); }
+.slide-in-from-bottom-4 { --tw-enter-translate-y: var(--motion-distance-lg); }
+.slide-in-from-right-4 { --tw-enter-translate-x: var(--motion-distance-lg); }
+
+/* --------------------------------------------------------------------------
+   Loading: single-layer GPU skeleton & crossfade (TransitionWrapper)
+   -------------------------------------------------------------------------- */
+
+.skeleton-pulse {
+  animation: motion-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.transition-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.transition-wrapper[data-transition-phase='preparing'],
+.transition-wrapper[data-transition-phase='revealing'] {
+  overflow-y: clip;
+}
+
+.transition-skeleton-layer {
+  width: 100%;
+}
+
+/* ONE composited opacity pulse for the entire skeleton subtree (1 GPU layer
+   instead of 200+ individual bone layers). */
+.transition-skeleton-layer--active {
+  position: relative;
+  opacity: 1;
+  animation: motion-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.transition-skeleton-layer--enter {
+  animation:
+    motion-fade-in var(--motion-base) var(--ease-standard) both,
+    motion-skeleton-pulse 1.5s ease-in-out var(--motion-base) infinite;
+}
+
+.transition-skeleton-layer--preparing,
+.transition-skeleton-layer--revealing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  pointer-events: none;
+  animation: none;
+}
+
+.transition-skeleton-layer--preparing {
+  /* Hold near the mid-pulse opacity so stopping the pulse never flashes brighter. */
+  opacity: 0.78;
+}
+
+.transition-skeleton-layer--revealing {
+  /* Skeleton exits briskly so incoming view content fades in visibly rather than behind it. */
+  opacity: 0;
+  transform: scale3d(0.996, 0.996, 1);
+  transition:
+    opacity var(--motion-base) var(--ease-in),
+    transform var(--motion-base) var(--ease-in);
+}
+
+.transition-content-layer {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+}
+
+.transition-content-layer--preparing {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+.transition-content-layer--preparing.transition-content-layer--rise {
+  transform: translate3d(0, 5px, 0);
+}
+
+.transition-content-layer--revealing {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--motion-page) var(--ease-out) 60ms,
+    transform var(--motion-page) var(--ease-out) 60ms;
+}
+
+.transition-content-layer--revealing.transition-content-layer--rise {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--motion-slow) var(--ease-out) 50ms,
+    transform var(--motion-slow) var(--ease-out) 50ms;
+}
+
+.transition-content-layer--ready {
+  opacity: 1;
+}
+
+.transition-content-layer--mount {
+  animation: motion-rise-in var(--motion-slow) var(--ease-out) backwards;
+  --motion-distance: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   Component-specific motion
+   -------------------------------------------------------------------------- */
+
+.toast-progress-bar {
+  transform-origin: left center;
+  animation-name: motion-progress-shrink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.motion-progress-fill {
+  transform-origin: left center;
+  transition: transform var(--motion-slow) var(--ease-out);
+}
+
+.search-clear-in {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) both;
+}
+
+.dashboard-chart-card {
+  transition: border-color var(--motion-base) var(--ease-out);
+}
+
+.dashboard-chart-card:hover {
+  border-color: rgb(203 213 225);
+}
+
+.dashboard-gender-bar {
+  transform-origin: left center;
+  transition: transform var(--motion-emphasis) var(--ease-out);
+}
+
+.id-card-flip-stage {
+  transition: transform var(--motion-emphasis) var(--ease-in-out);
+}
+
+/* Sidebar sliding active indicator (transform only). */
+.nav-indicator {
+  transition:
+    transform var(--motion-slow) var(--ease-spring),
+    opacity var(--motion-fast) var(--ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion: one global rule instead of a per-class allowlist.
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-distance-sm: 0px;
+    --motion-distance: 0px;
+    --motion-distance-lg: 0px;
+    --motion-scale-from: 1;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .skeleton-pulse,
+  .transition-skeleton-layer--active,
+  .transition-skeleton-layer--enter {
+    animation: none !important;
+  }
+
+  button:not(:disabled):active,
+  [role='button']:active,
+  .motion-press:active,
+  .motion-lift:hover {
+    scale: none;
+    translate: none;
+  }
+}
+
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .motion-reveal[data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

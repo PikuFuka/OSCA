@@ -1,7 +1,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { Download, Upload, AlertTriangle, CheckCircle2, RefreshCw, FileDown, FileUp, ShieldCheck, LogOut, Calendar, Archive as ArchiveIcon } from 'lucide-react';
+import { ModalShell } from '../motion';
 import { backupAPI } from '../services/api';
 import { useOptionalBackgroundTasks } from '../context/BackgroundTasksContext';
 import { clearCache } from '../core/api/cache';
@@ -276,48 +276,51 @@ const BackupView: React.FC<BackupViewProps> = ({ notify, initialSection = 'backu
       />
 
       {/* Database Restoration Success - Forced Refresh Modal */}
-      {isRefreshRequired && createPortal(
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/60 modal-backdrop-in">
-          <div className="bg-white rounded-[2.5rem] w-full max-w-[30rem] shadow-2xl overflow-hidden modal-panel-in border-4 border-emerald-100 flex flex-col items-center">
-            <div className="p-10 text-center w-full">
-               <div className="w-24 h-24 bg-emerald-50 rounded-[2rem] flex items-center justify-center mx-auto mb-8 border-2 border-emerald-100 shadow-inner">
-                  <CheckCircle2 size={48} className="text-emerald-500 animate-bounce" />
-               </div>
+      <ModalShell
+        open={isRefreshRequired}
+        closeOnEscape={false}
+        ariaLabel="Restore Successful"
+        backdropClassName="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/60"
+        panelClassName="bg-white rounded-[2.5rem] w-full max-w-[30rem] shadow-2xl overflow-hidden border-4 border-emerald-100 flex flex-col items-center"
+      >
+        <div className="p-10 text-center w-full">
+           <div className="w-24 h-24 bg-emerald-50 rounded-[2rem] flex items-center justify-center mx-auto mb-8 border-2 border-emerald-100 shadow-inner">
+              <CheckCircle2 size={48} className="text-emerald-500 animate-bounce" />
+           </div>
 
-               <h3 className="text-3xl font-black text-slate-900 mb-3 tracking-tight">Restore Successful!</h3>
-               <p className="text-slate-500 font-medium text-lg leading-relaxed mb-10">
-                 The database has been updated. You must <span className="text-blue-600 font-black">refresh</span> or <span className="text-blue-600 font-black">re-login</span> to synchronize the system with the new data.
-               </p>
+           <h3 className="text-3xl font-black text-slate-900 mb-3 tracking-tight">Restore Successful!</h3>
+           <p className="text-slate-500 font-medium text-lg leading-relaxed mb-10">
+             The database has been updated. You must <span className="text-blue-600 font-black">refresh</span> or <span className="text-blue-600 font-black">re-login</span> to synchronize the system with the new data.
+           </p>
 
-               <div className="flex flex-col gap-3">
-                 <button 
-                  onClick={() => window.location.reload()}
-                  className="w-full py-5 bg-systemBlue text-white rounded-2xl font-black text-lg shadow-xl shadow-blue-100 hover:bg-blue-800 hover:scale-[1.02] active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200 flex items-center justify-center gap-3"
-                 >
-                    <RefreshCw size={22} className="animate-spin" />
-                    Refresh & Sync System
-                 </button>
-                 
-                 <button 
-                  onClick={() => {
-                    localStorage.removeItem('osca_token');
-                    window.location.reload();
-                  }}
-                  className="w-full py-4 text-slate-400 font-bold hover:text-rose-500 transition-colors flex items-center justify-center gap-2"
-                 >
-                    <LogOut size={16} /> Logout and Login Again
-                 </button>
-               </div>
-            </div>
-            
-            <div className="w-full bg-slate-50 py-4 border-t border-slate-100 flex items-center justify-center gap-2">
-               <ShieldCheck size={14} className="text-emerald-500" />
-               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Database Session Locked for Safety</span>
-            </div>
-          </div>
-        </div>,
-        document.getElementById('modal-root') || document.body
-      )}
+           <div className="flex flex-col gap-3">
+             <button 
+              type="button"
+              onClick={() => window.location.reload()}
+              className="w-full py-5 bg-systemBlue text-white rounded-2xl font-black text-lg shadow-xl shadow-blue-100 hover:bg-blue-800 transition-colors duration-200 flex items-center justify-center gap-3"
+             >
+                <RefreshCw size={22} className="animate-spin" />
+                Refresh & Sync System
+             </button>
+             
+             <button 
+              type="button"
+              onClick={() => {
+                localStorage.removeItem('osca_token');
+                window.location.reload();
+              }}
+              className="w-full py-4 text-slate-400 font-bold hover:text-rose-500 transition-colors flex items-center justify-center gap-2"
+             >
+                <LogOut size={16} /> Logout and Login Again
+             </button>
+           </div>
+        </div>
+        
+        <div className="w-full bg-slate-50 py-4 border-t border-slate-100 flex items-center justify-center gap-2">
+           <ShieldCheck size={14} className="text-emerald-500" />
+           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Database Session Locked for Safety</span>
+        </div>
+      </ModalShell>
     </div>
   );
 };

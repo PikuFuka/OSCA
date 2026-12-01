@@ -108,7 +108,7 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
 
   if (fetchError) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6 motion-state-in">
         <div className="p-6 bg-rose-50 rounded-full">
           <AlertCircle className="text-rose-500" size={48} />
         </div>
@@ -181,7 +181,7 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
                     <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-slate-100 z-0 overflow-hidden">
                       {/* Active Line (GPU-composited scaleX avoids layout reflow) */}
                       <div
-                        className="h-full w-full bg-emerald-500 origin-left transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+                        className="h-full w-full bg-emerald-500 origin-left transition-transform duration-emphasis ease-out"
                         style={{ transform: `scaleX(${status === 'Active' ? 1 : 0.5})` }}
                       />
                     </div>
@@ -279,7 +279,7 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
               )}
            </div>
 
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 stagger-sequence">
               {requirements.map((req, idx) => (
                 <div key={idx} className={`p-6 rounded-[2rem] border-2 transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:shadow-md flex flex-col gap-4
                   ${req.doc ? 'bg-slate-50 border-slate-100' : 'bg-white border-blue-100 shadow-md shadow-blue-50'}`}>

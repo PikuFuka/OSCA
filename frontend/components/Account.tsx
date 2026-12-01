@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import TransitionWrapper from './TransitionWrapper';
-import { createPortal } from 'react-dom';
 import { Search, Edit2, Plus, Users, Shield, FileText, Lock, X, Save, User, UserCheck, UserX, AlertOctagon, UserCog, UserPlus, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ModalShell } from '../motion';
 import { useBarangays } from '../hooks/useBarangays';
 import { usersAPI, seniorsAPI } from '../services/api';
 import { CurrentUser } from '../types';
@@ -438,9 +438,16 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
           </div>
 
           {/* Edit Account Modal */}
-          {selectedAccount && createPortal(
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 modal-backdrop-in">
-              <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden modal-panel-in">
+          <ModalShell
+            open={Boolean(selectedAccount)}
+            onClose={() => setSelectedAccount(null)}
+            closeOnBackdrop
+            ariaLabel="Manage Account"
+            backdropClassName="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40"
+            panelClassName="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden"
+          >
+            {selectedAccount && (
+              <>
                 <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-blue-100 text-blue-900 rounded-xl flex items-center justify-center overflow-hidden shrink-0">
@@ -461,7 +468,7 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
                       <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">{selectedAccount.id}</p>
                     </div>
                   </div>
-                  <button onClick={() => setSelectedAccount(null)} className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors"><X size={20} /></button>
+                  <button type="button" aria-label="Close manage account dialog" onClick={() => setSelectedAccount(null)} className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors"><X size={20} /></button>
                 </div>
                 <form onSubmit={handleFormSubmit}>
                   <div className="p-8 space-y-6">
@@ -528,48 +535,49 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
                     </button>
                   </div>
                 </form>
-              </div>
-            </div>,
-            document.getElementById('modal-root') || document.body
-          )}
+              </>
+            )}
+          </ModalShell>
 
           {/* Create Account Modal */}
-          {isCreateOpen && createPortal(
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 modal-backdrop-in">
-              <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden modal-panel-in">
-                <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-blue-100 text-blue-900 rounded-xl"><UserPlus size={24} /></div>
-                    <div><h3 className="text-lg font-black text-slate-900">Create Staff Account</h3><p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Add new system user</p></div>
-                  </div>
-                  <button onClick={() => setIsCreateOpen(false)} className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors"><X size={20} /></button>
-                </div>
-
-                <form onSubmit={handleCreateSubmit}>
-                  <div className="p-8 space-y-6">
-                    <div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Full Name</label><input type="text" required className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} /></div>
-                    <div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Email Address</label><input type="email" required className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} /></div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Role</label><select className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.role} onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}><option value="Admin">Admin</option><option value="Staff">Staff</option></select></div>
-                      <div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Assignment / Unit</label><select className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.barangay} onChange={(e) => setCreateForm({ ...createForm, barangay: e.target.value })}><option value="Municipal Hall">Municipal Hall</option>{barangays.map(b => <option key={b} value={b}>{b}</option>)}</select></div>
-                    </div>
-                    <div className="pt-4 border-t border-slate-100"><p className="text-sm font-bold text-slate-800 mb-4">Set Password</p><div className="space-y-4"><div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Password</label><input type="password" required className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} /></div><div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Confirm Password</label><input type="password" required className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.confirmPassword} onChange={(e) => setCreateForm({ ...createForm, confirmPassword: e.target.value })} /></div></div></div>
-                  </div>
-                  <div className="p-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3">
-                    <button type="button" onClick={() => setIsCreateOpen(false)} className="px-6 py-3 rounded-xl font-bold text-slate-500 hover:bg-slate-200 transition-colors">Cancel</button>
-                    <button
-                      type="submit"
-                      className="w-full sm:w-auto px-6 sm:px-8 py-3.5 rounded-xl bg-systemBlue text-white font-bold hover:bg-blue-800 transition-colors shadow-lg shadow-blue-100 flex items-center justify-center gap-2"
-                    >
-                      <Plus size={18} />
-                      <span className="hidden sm:inline">Create Account</span>
-                    </button>
-                  </div>
-                </form>
+          <ModalShell
+            open={isCreateOpen}
+            onClose={() => setIsCreateOpen(false)}
+            closeOnBackdrop
+            ariaLabel="Create Staff Account"
+            backdropClassName="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40"
+            panelClassName="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden"
+          >
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-blue-100 text-blue-900 rounded-xl"><UserPlus size={24} /></div>
+                <div><h3 className="text-lg font-black text-slate-900">Create Staff Account</h3><p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Add new system user</p></div>
               </div>
-            </div>,
-            document.getElementById('modal-root') || document.body
-          )}
+              <button type="button" aria-label="Close create account dialog" onClick={() => setIsCreateOpen(false)} className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors"><X size={20} /></button>
+            </div>
+
+            <form onSubmit={handleCreateSubmit}>
+              <div className="p-8 space-y-6">
+                <div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Full Name</label><input type="text" required className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} /></div>
+                <div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Email Address</label><input type="email" required className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} /></div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Role</label><select className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.role} onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}><option value="Admin">Admin</option><option value="Staff">Staff</option></select></div>
+                  <div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Assignment / Unit</label><select className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.barangay} onChange={(e) => setCreateForm({ ...createForm, barangay: e.target.value })}><option value="Municipal Hall">Municipal Hall</option>{barangays.map(b => <option key={b} value={b}>{b}</option>)}</select></div>
+                </div>
+                <div className="pt-4 border-t border-slate-100"><p className="text-sm font-bold text-slate-800 mb-4">Set Password</p><div className="space-y-4"><div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Password</label><input type="password" required className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} /></div><div className="space-y-2"><label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Confirm Password</label><input type="password" required className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-700" value={createForm.confirmPassword} onChange={(e) => setCreateForm({ ...createForm, confirmPassword: e.target.value })} /></div></div></div>
+              </div>
+              <div className="p-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3">
+                <button type="button" onClick={() => setIsCreateOpen(false)} className="px-6 py-3 rounded-xl font-bold text-slate-500 hover:bg-slate-200 transition-colors">Cancel</button>
+                <button
+                  type="submit"
+                  className="w-full sm:w-auto px-6 sm:px-8 py-3.5 rounded-xl bg-systemBlue text-white font-bold hover:bg-blue-800 transition-colors shadow-lg shadow-blue-100 flex items-center justify-center gap-2"
+                >
+                  <Plus size={18} />
+                  <span className="hidden sm:inline">Create Account</span>
+                </button>
+              </div>
+            </form>
+          </ModalShell>
 
           {/* Account Settings Confirmation */}
           <ConfirmModal

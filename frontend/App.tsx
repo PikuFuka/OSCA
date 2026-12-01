@@ -2,15 +2,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
-import LoginView from './components/LoginView';
-import ConfirmModal from './components/ConfirmModal';
-import Toast, { ToastType } from './components/Toast';
-
-import { ViewType } from './types';
-
 import Dashboard, { DashboardHandle } from './components/Dashboard';
 import AddMemberForm from './components/AddMemberForm';
 import MemberRegistry from './components/MemberRegistry';
+import AvailableIdsView from './components/AvailableIdsView';
 import Account from './components/Account';
 import HistoryLogView from './components/HistoryLogView';
 import ReportView from './components/ReportView';
@@ -19,7 +14,12 @@ import ApprovalView from './components/ApprovalView';
 import BatchPrint from './components/BatchPrint';
 import UserDashboard from './components/UserDashboard';
 import UserReview from './components/UserReview';
-import AvailableIdsView from './components/AvailableIdsView';
+import LoginView from './components/LoginView';
+import ConfirmModal from './components/ConfirmModal';
+import type { ToastType } from './components/Toast';
+import { ToastHost, emitToast } from './utils/toastBus';
+
+import { ViewType } from './types';
 import BackgroundTaskBar from './components/BackgroundTaskBar';
 import { clearAddMemberDrafts } from './utils/draftStorage';
 
@@ -37,6 +37,7 @@ import {
 import { useAuth } from './context/AuthContext';
 import { BackgroundTasksProvider } from './context/BackgroundTasksContext';
 import { authAPI } from './services/api';
+import { DURATION, ModalShell, prefersReducedMotion, usePresence } from './motion';
 import {
   ReportSection,
   buildHashRoute,
@@ -77,21 +78,24 @@ const BootSplash: React.FC<{ exiting: boolean }> = ({ exiting }) => (
           <img
             src="img/osca_logo.png"
             alt="OSCA Logo"
-            className="w-16 h-16 object-contain animate-pulse"
+            width={64}
+            height={64}
+            decoding="async"
+            className={`w-16 h-16 object-contain ${exiting ? '' : 'animate-pulse'}`}
           />
         </div>
         {/* Spinning ring */}
         <div className="absolute inset-[-8px] border-4 border-blue-900/5 rounded-[2.5rem]"></div>
-        <div className="absolute inset-[-8px] border-4 border-transparent border-t-blue-900 rounded-[2.5rem] animate-spin"></div>
+        <div className={`absolute inset-[-8px] border-4 border-transparent border-t-blue-900 rounded-[2.5rem] ${exiting ? '' : 'animate-spin'}`}></div>
       </div>
 
       <div className="text-center space-y-2">
         <h2 className="text-slate-900 font-black text-xl tracking-tight">OSCA Pagsanjan</h2>
         <div className="flex items-center justify-center gap-3">
           <div className="flex gap-1">
-            <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-            <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-            <div className="w-1.5 h-1.5 bg-blue-600 rounded-full animate-bounce"></div>
+            <div className={`w-1.5 h-1.5 bg-blue-600 rounded-full ${exiting ? '' : 'animate-bounce [animation-delay:-0.3s]'}`}></div>
+            <div className={`w-1.5 h-1.5 bg-blue-600 rounded-full ${exiting ? '' : 'animate-bounce [animation-delay:-0.15s]'}`}></div>
+            <div className={`w-1.5 h-1.5 bg-blue-600 rounded-full ${exiting ? '' : 'animate-bounce'}`}></div>
           </div>
         </div>
       </div>
@@ -113,12 +117,7 @@ const App: React.FC = () => {
 
     if (splashPhase !== 'visible') return;
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReduced) {
+    if (prefersReducedMotion()) {
       setSplashPhase('hidden');
       return;
     }
@@ -138,7 +137,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     if (splashPhase !== 'exiting') return;
-    const timer = window.setTimeout(() => setSplashPhase('hidden'), 420);
+    const timer = window.setTimeout(() => setSplashPhase('hidden'), DURATION.page + 40);
     return () => window.clearTimeout(timer);
   }, [splashPhase]);
   const initialRouteRef = useRef(parseHashRoute(window.location.hash));
@@ -252,6 +251,7 @@ const App: React.FC = () => {
   );
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const mobileScrim = usePresence(isSidebarOpen, DURATION.base);
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
 
   // Force password change state
@@ -280,7 +280,33 @@ const App: React.FC = () => {
     (window as any).isAuthenticated = isAuthenticated;
   }, [isAuthenticated]);
 
+  // Keep Dashboard mounted once visited by Admin/Staff so returning from
+  // Members/Approvals is instant (0ms) instead of destroying & rebuilding charts.
+  const [hasMountedDashboard, setHasMountedDashboard] = useState(false);
+  const prevEffectiveViewRef = useRef<ViewType>(effectiveView);
 
+  useEffect(() => {
+    if (!currentUser || currentUser.role === 'Senior') {
+      setHasMountedDashboard(false);
+      return;
+    }
+    let refreshTimer: number | null = null;
+    if (effectiveView === ViewType.DASHBOARD) {
+      if (!hasMountedDashboard) {
+        setHasMountedDashboard(true);
+      } else if (prevEffectiveViewRef.current !== ViewType.DASHBOARD) {
+        // Defer background revalidation until the page entrance settles so
+        // network/state updates never compete with the return animation.
+        refreshTimer = window.setTimeout(() => {
+          dashboardRef.current?.refresh();
+        }, DURATION.page + 40);
+      }
+    }
+    prevEffectiveViewRef.current = effectiveView;
+    return () => {
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+    };
+  }, [currentUser, effectiveView, hasMountedDashboard]);
 
   // State for public registration flow
   const [isRegistering, setIsRegistering] = useState(false);
@@ -288,23 +314,57 @@ const App: React.FC = () => {
   // Logout Modal State
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
 
-  // Toast Notification State
-  const [toast, setToast] = useState<{ show: boolean; message: string; type: ToastType }>({
-    show: false,
-    message: '',
-    type: 'success'
-  });
-
+  // Isolated Toast bus: firing or dismissing toasts never re-renders App/Sidebar/Header/Views.
   const notify = useCallback((message: string, type: ToastType = 'success') => {
     const safeMessage = toUserFriendlyMessage(message, type);
     if (type === 'error' && safeMessage !== message) {
       console.error('Technical error message hidden from user:', message);
     }
-    setToast({ show: true, message: safeMessage, type });
+    emitToast(safeMessage, type);
   }, []);
 
-  const closeToast = useCallback(() => {
-    setToast(prev => ({ ...prev, show: false }));
+  const reportSectionRef = useRef(reportSection);
+  reportSectionRef.current = reportSection;
+
+  const navigateToView = useCallback(
+    (view: ViewType) => {
+      changeView(view, {
+        reportSection: view === ViewType.FINAL_REPORT ? reportSectionRef.current : null,
+        memberId: null,
+      });
+    },
+    [changeView]
+  );
+
+  const handleToggleSidebar = useCallback(() => {
+    setIsSidebarOpen((prev) => !prev);
+  }, []);
+
+  const handleSidebarSelect = useCallback(
+    (view: ViewType) => {
+      navigateToView(view);
+      if (window.innerWidth < 768) setIsSidebarOpen(false);
+    },
+    [navigateToView]
+  );
+
+  const handleHeaderSelectSenior = useCallback(
+    (senior: any) => {
+      const memberId = senior?.id ? String(senior.id) : null;
+      changeView(ViewType.MEMBER_REGISTRY, { memberId });
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('header-search-senior', { detail: senior }));
+      }, 150);
+    },
+    [changeView]
+  );
+
+  const requestLogout = useCallback(() => {
+    setIsLogoutConfirmOpen(true);
+  }, []);
+
+  const cancelLogout = useCallback(() => {
+    setIsLogoutConfirmOpen(false);
   }, []);
 
   // Responsive Sidebar Logic
@@ -376,10 +436,6 @@ const App: React.FC = () => {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, [currentUser, syncUrlHash]);
 
-  const requestLogout = () => {
-    setIsLogoutConfirmOpen(true);
-  };
-
   const confirmLogout = async () => {
     clearAddMemberDrafts();
     await logout();
@@ -414,9 +470,9 @@ const App: React.FC = () => {
     if (!currentUser) return null;
 
     switch (effectiveView) {
-      // Admin / Staff Views
+      // Admin / Staff Views (Dashboard is kept alive separately above)
       case ViewType.DASHBOARD:
-        return renderDashboard();
+        return null;
       case ViewType.ADD_MEMBER:
         // Used by Seniors (Update) and Staff (Register)
         // If Senior, it acts as "Update Profile"
@@ -474,29 +530,15 @@ const App: React.FC = () => {
         return <UserReview currentUser={currentUser} />;
         
       default:
-        return <Dashboard />;
+        return null;
     }
-  };
-
-
-
-  const navigateToView = (view: ViewType) => {
-    changeView(view, {
-      reportSection: view === ViewType.FINAL_REPORT ? reportSection : null,
-      memberId: null,
-    });
   };
 
   // If not logged in and registering, show Public Registration View
   if (!currentUser && isRegistering) {
     return (
       <div className="registration-page min-h-screen p-4 md:p-8 relative">
-        <Toast 
-          message={toast.message} 
-          type={toast.type} 
-          isVisible={toast.show} 
-          onClose={closeToast} 
-        />
+        <ToastHost />
         <div className="max-w-5xl mx-auto signup-entry-shell">
           {/* Public Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 signup-entry-header">
@@ -506,6 +548,9 @@ const App: React.FC = () => {
                   <img 
                    src="img/osca_logo.png" 
                    alt="OSCA Logo" 
+                   width={48}
+                   height={48}
+                   decoding="async"
                    className="w-full h-full object-contain rounded-ios"
                  />
                 </div>
@@ -514,6 +559,9 @@ const App: React.FC = () => {
                    <img 
                    src="img/pjn_logo.png" 
                    alt="Pagsanjan Seal" 
+                   width={48}
+                   height={48}
+                   decoding="async"
                    className="w-full h-full object-contain"
                  />
                 </div>
@@ -549,12 +597,7 @@ const App: React.FC = () => {
   if (!isAuthenticated) {
     return (
       <>
-        <Toast 
-          message={toast.message} 
-          type={toast.type} 
-          isVisible={toast.show} 
-          onClose={closeToast} 
-        />
+        <ToastHost />
         <LoginView onRegister={() => setIsRegistering(true)} notify={notify} />
       </>
     );
@@ -598,7 +641,7 @@ const App: React.FC = () => {
 
     return (
       <div className="min-h-screen bg-systemGray-50 p-4 md:p-8 relative overflow-hidden">
-        <Toast message={toast.message} type={toast.type} isVisible={toast.show} onClose={closeToast} />
+        <ToastHost />
 
         <div className="max-w-5xl mx-auto space-y-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in slide-in-from-top-4">
@@ -607,6 +650,9 @@ const App: React.FC = () => {
                 <img
                   src="img/osca_logo.png"
                   alt="OSCA Logo"
+                  width={48}
+                  height={48}
+                  decoding="async"
                   className="w-full h-full object-contain rounded-ios"
                 />
               </div>
@@ -614,6 +660,9 @@ const App: React.FC = () => {
                 <img
                   src="img/pjn_logo.png"
                   alt="Pagsanjan Seal"
+                  width={48}
+                  height={48}
+                  decoding="async"
                   className="w-full h-full object-contain"
                 />
               </div>
@@ -643,7 +692,7 @@ const App: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative z-10 w-full max-w-md mx-auto ios-card p-8 md:p-10 shadow-ios-lg">
+          <div className="relative z-10 w-full max-w-md mx-auto ios-card p-8 md:p-10 shadow-ios-lg motion-scale-in">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-12 h-12 bg-systemBlue/20 rounded-ios flex items-center justify-center">
                 <KeyRound className="w-6 h-6 text-systemBlue" />
@@ -736,7 +785,7 @@ const App: React.FC = () => {
                   </button>
                 </div>
                 {pwForm.confirm.length > 0 && (
-                  <p className={`mt-2 text-xs font-semibold pl-1 flex items-center gap-1 ${pwMatches ? 'text-emerald-600' : 'text-rose-500'}`}>
+                  <p className={`mt-2 text-xs font-semibold pl-1 flex items-center gap-1 motion-message-in ${pwMatches ? 'text-emerald-600' : 'text-rose-500'}`}>
                     {pwMatches ? <CheckCircle size={12} /> : <AlertCircle size={12} />}
                     {pwMatches ? 'Passwords match' : 'Passwords do not match'}
                   </p>
@@ -767,58 +816,60 @@ const App: React.FC = () => {
     );
   }
 
+  const showKeptAliveDashboard =
+    currentUser.role !== 'Senior' && (hasMountedDashboard || effectiveView === ViewType.DASHBOARD);
+  const isDashboardActive = effectiveView === ViewType.DASHBOARD && currentUser.role !== 'Senior';
+
   return (
     <BackgroundTasksProvider currentUser={currentUser} notify={notify}>
       <div className="flex h-screen bg-systemGray-50 overflow-hidden text-slate-900 relative">
-        <Toast 
-          message={toast.message} 
-          type={toast.type} 
-          isVisible={toast.show} 
-          onClose={closeToast} 
-        />
+        <ToastHost />
 
         {/* Mobile Backdrop */}
-        {isSidebarOpen && (
-          <div 
-            className="fixed inset-0 bg-black/50 z-40 md:hidden animate-in fade-in"
+        {mobileScrim.mounted && (
+          <div
+            aria-hidden="true"
+            data-state={mobileScrim.state}
+            className="fixed inset-0 bg-black/50 z-40 md:hidden motion-backdrop"
             onClick={() => setIsSidebarOpen(false)}
           />
         )}
 
         <Sidebar 
           currentView={effectiveView} 
-          setView={(view) => {
-            navigateToView(view);
-            if (window.innerWidth < 768) setIsSidebarOpen(false); // Close sidebar on mobile select
-          }} 
+          setView={handleSidebarSelect}
           isOpen={isSidebarOpen}
-          toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+          toggleSidebar={handleToggleSidebar}
           currentUser={currentUser}
         />
         
         <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
           <Header 
             viewTitle={effectiveView.replace(/USER_/g, '').replace(/_/g, ' ')} 
-            toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+            toggleSidebar={handleToggleSidebar}
             currentUser={currentUser}
             onLogout={requestLogout}
             setView={navigateToView}
-            onSelectSenior={(senior) => {
-              const memberId = senior?.id ? String(senior.id) : null;
-              changeView(ViewType.MEMBER_REGISTRY, { memberId });
-              // Dispatch custom event with a short delay so MemberRegistry can filter list
-              setTimeout(() => {
-                window.dispatchEvent(new CustomEvent('header-search-senior', { detail: senior }));
-              }, 150);
-            }}
+            onSelectSenior={handleHeaderSelectSenior}
           />
           
           <main ref={mainRef} className="flex-1 overflow-y-auto print:overflow-visible p-4 md:p-6 lg:p-8 no-scrollbar">
-              <div className="max-w-7xl mx-auto app-view" key={effectiveView}>
-                {effectiveView === ViewType.DASHBOARD && currentUser && currentUser.role !== 'Senior'
-                  ? renderDashboard()
-                  : renderView()}
-              </div>
+            <div className="max-w-7xl mx-auto">
+              {showKeptAliveDashboard && (
+                <div
+                  className={isDashboardActive ? 'app-view' : 'hidden'}
+                  aria-hidden={!isDashboardActive || undefined}
+                >
+                  {renderDashboard()}
+                </div>
+              )}
+
+              {!isDashboardActive && (
+                <div className="app-view" key={effectiveView}>
+                  {renderView()}
+                </div>
+              )}
+            </div>
           </main>
         </div>
 
@@ -833,23 +884,25 @@ const App: React.FC = () => {
           variant="warning"
           confirmLabel="Logout"
           onConfirm={confirmLogout}
-          onCancel={() => setIsLogoutConfirmOpen(false)}
+          onCancel={cancelLogout}
         />
 
         {/* Global Report Generation Overlay (used only if synchronous fallback runs) */}
-        {isGeneratingReport && (
-          <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/45 modal-backdrop-in">
-            <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center gap-4 modal-panel-in">
-              <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center">
-                <Clock className="w-8 h-8 text-blue-900 animate-spin" />
-              </div>
-              <div className="text-center">
-                <h3 className="text-xl font-black text-slate-800 tracking-tight">GENERATING REPORT</h3>
-                <p className="text-sm font-medium text-slate-500">Compiling statistics and masterlists...</p>
-              </div>
-            </div>
+        <ModalShell
+          open={isGeneratingReport}
+          closeOnEscape={false}
+          ariaLabel="Generating report"
+          backdropClassName="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/45"
+          panelClassName="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center gap-4"
+        >
+          <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center">
+            <Clock className="w-8 h-8 text-blue-900 animate-spin" />
           </div>
-        )}
+          <div className="text-center">
+            <h3 className="text-xl font-black text-slate-800 tracking-tight">GENERATING REPORT</h3>
+            <p className="text-sm font-medium text-slate-500">Compiling statistics and masterlists...</p>
+          </div>
+        </ModalShell>
         {splashOverlay}
       </div>
     </BackgroundTasksProvider>

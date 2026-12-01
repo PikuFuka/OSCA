@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { DURATION, prefersReducedMotion } from '../motion/tokens';
 
 type Subscriber = {
+  from: number;
   target: number;
   duration: number;
   startTimestamp: number | null;
@@ -31,7 +33,7 @@ const tick = (timestamp: number) => {
     }
 
     const easeProgress = progress === 1 ? 1 : 1 - Math.pow(1 - progress, 3);
-    const nextValue = Math.round(easeProgress * sub.target);
+    const nextValue = Math.round(sub.from + easeProgress * (sub.target - sub.from));
 
     if (nextValue !== sub.lastValue) {
       sub.lastValue = nextValue;
@@ -60,29 +62,37 @@ const ensureScheduled = () => {
 /**
  * Coalesced count-up hook sharing a single requestAnimationFrame loop locked
  * to a 60fps ceiling across all active KPI and demographic counters.
+ * Defaults to DURATION.emphasis (460ms) from the central motion system.
  */
-export const useCountUp = (target: number, duration: number = 680) => {
+export const useCountUp = (target: number, duration: number = DURATION.emphasis) => {
   const [count, setCount] = useState(0);
+  const currentRef = useRef(0);
 
   useEffect(() => {
     const cleanTarget = Number.isFinite(target) && target > 0 ? Math.floor(target) : 0;
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (cleanTarget <= 0 || duration <= 0 || prefersReducedMotion) {
+    if (duration <= 0 || prefersReducedMotion() || cleanTarget === currentRef.current) {
+      currentRef.current = cleanTarget;
       setCount(cleanTarget);
       return;
     }
 
+    if (cleanTarget <= 0 && currentRef.current === 0) {
+      setCount(0);
+      return;
+    }
+
     const sub: Subscriber = {
+      from: currentRef.current,
       target: cleanTarget,
       duration,
       startTimestamp: null,
       lastEmittedAt: -Infinity,
-      lastValue: -1,
-      onUpdate: setCount,
+      lastValue: currentRef.current,
+      onUpdate: (val) => {
+        currentRef.current = val;
+        setCount(val);
+      },
     };
 
     subscribers.add(sub);

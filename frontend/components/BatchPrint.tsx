@@ -260,10 +260,10 @@ const BatchPrint: React.FC<BatchPrintProps> = ({ notify }) => {
                 );
               })}
             </div>
-          ) : searchTerm ? (
-            <div className="py-12 text-center text-slate-400 text-sm font-bold">No results found for "{searchTerm}"</div>
+            ) : searchTerm ? (
+            <div className="py-12 text-center text-slate-400 text-sm font-bold motion-state-in">No results found for "{searchTerm}"</div>
           ) : (
-            <div className="py-12 text-center text-slate-400 text-sm font-bold italic">Type to search for seniors...</div>
+            <div className="py-12 text-center text-slate-400 text-sm font-bold italic motion-state-in">Type to search for seniors...</div>
           )}
           </TransitionWrapper>
         </div>

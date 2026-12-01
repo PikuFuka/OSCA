@@ -2,11 +2,8 @@ import React from 'react';
 import Skeleton from './Skeleton';
 
 /**
- * Per-view skeleton screens — shared between each view's own data-loading
- * state and the App-level <Suspense> fallback, so the identical skeleton
- * appears instantly while a lazy view chunk downloads, then continues
- * seamlessly into the view's data loading. Kept in an eagerly-loaded module
- * so fallbacks can render before any view chunk arrives.
+ * Per-view skeleton screens used by each view's own data-loading state,
+ * so a consistent placeholder appears while data is fetched.
  */
 
 const AREA_LINE = 'M0 34 L10 27 L20 30 L30 21 L40 25 L50 15 L60 20 L70 11 L80 15 L90 6 L100 11';
@@ -61,17 +58,6 @@ const ChartPlaceholder = ({
             vectorEffect="non-scaling-stroke"
             strokeLinecap="round"
             strokeLinejoin="round"
-          />
-          <path
-            d={AREA_LINE}
-            fill="none"
-            stroke="rgba(255, 255, 255, 0.75)"
-            strokeWidth="2.2"
-            vectorEffect="non-scaling-stroke"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="skeleton-wave"
-            style={{ opacity: 0.001 }}
           />
         </svg>
       </div>

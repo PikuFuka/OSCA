@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Search, RefreshCw, Loader2 } from 'lucide-react';
 import { seniorsAPI } from '../services/api';
 import { SeniorCitizen } from '../types';
@@ -117,34 +117,52 @@ const ArchiveView: React.FC<ArchiveViewProps> = ({ notify, embedded = false }) =
 
   const handleConfirmAction = async () => {
     if (!confirmState.senior || !confirmState.type) return;
-    
+
+    const targetSenior = confirmState.senior;
+    const actionType = confirmState.type;
+    const prevDeleted = deletedSeniors;
+    const prevDeceased = deceasedSeniors;
+
+    // Optimistic UI: remove from archive list immediately and roll back on failure.
+    setConfirmState({ isOpen: false, senior: null, type: null });
+    if (actionType === 'restore') {
+      setDeletedSeniors((prev) => prev.filter((s) => s.id !== targetSenior.id));
+    } else {
+      setDeceasedSeniors((prev) => prev.filter((s) => s.id !== targetSenior.id));
+    }
+
     setIsProcessing(true);
     try {
-      const recordId = (confirmState.senior as any).recordId ?? confirmState.senior.id;
-      if (confirmState.type === 'restore') {
+      const recordId = (targetSenior as any).recordId ?? targetSenior.id;
+      if (actionType === 'restore') {
         await seniorsAPI.restore(recordId);
         notify("Member restored successfully", "success");
       } else {
         await seniorsAPI.unDeceased(recordId);
         notify("Member status reverted to Active", "success");
       }
-      
-      setConfirmState({ isOpen: false, senior: null, type: null });
       fetchArchiveData();
     } catch (error) {
-      notify(`Failed to ${confirmState.type} member`, "error");
+      setDeletedSeniors(prevDeleted);
+      setDeceasedSeniors(prevDeceased);
+      notify(`Failed to ${actionType} member`, "error");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const filteredData = (activeTab === 'deleted' ? deletedSeniors : deceasedSeniors).filter(s => {
-    const haystack = [s.name, s.id, (s as any).oscaId, (s as any).formerOscaId]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(searchTerm.toLowerCase());
-  });
+  const filteredData = useMemo(() => {
+    const source = activeTab === 'deleted' ? deletedSeniors : deceasedSeniors;
+    const q = searchTerm.toLowerCase();
+    if (!q) return source;
+    return source.filter((s) => {
+      const haystack = [s.name, s.id, (s as any).oscaId, (s as any).formerOscaId]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [activeTab, deletedSeniors, deceasedSeniors, searchTerm]);
 
   return (
     <div className="space-y-10 stagger-sequence">

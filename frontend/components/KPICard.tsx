@@ -1,23 +1,76 @@
-import React, { useId } from 'react';
-import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
+import React, { useId, useMemo } from 'react';
 import { useCountUp } from '../utils/useCountUp';
+import { useReducedMotion } from '../motion';
 import Skeleton from './Skeleton';
 import TransitionWrapper from './TransitionWrapper';
 
-// Recharts' ResponsiveContainer starts at -1x-1 until ResizeObserver reports
-// the real size, which logs a noisy "width(-1) and height(-1)" warning on
-// first paint. Seed a positive 1x1 box with low debounce (60ms) so sparklines
-// draw immediately on mount.
-const ChartContainer: React.FC<React.ComponentProps<typeof ResponsiveContainer>> = (props) => (
-  <ResponsiveContainer initialDimension={{ width: 1, height: 1 }} debounce={60} {...props} />
-);
+/**
+ * Pure SVG monotone cubic sparkline (Fritsch-Carlson Hermite spline, matching
+ * Recharts `type="monotone"`).
+ * Replaces full Recharts `<AreaChart>` instances while drawing a crisp,
+ * continuous solid stroke revealed via GPU `clip-path` sweep.
+ */
+const buildSparklinePaths = (values: number[]) => {
+  const width = 120;
+  const height = 40;
+  const padX = 2;
+  const padTop = 6;
+  const padBottom = 5;
+  const innerW = width - padX * 2;
+  const innerH = height - padTop - padBottom;
+  const fmt = (n: number) => Number(n.toFixed(2));
 
-const SPARKLINE_MARGIN = { top: 6, right: 6, bottom: 6, left: 6 };
-const SPARKLINE_DURATION = 900;
-const SPARKLINE_DOMAIN: [string, (dataMax: number) => number] = [
-  'dataMin',
-  (dataMax: number) => (dataMax > 0 ? dataMax : 1),
-];
+  if (values.length === 0) return null;
+
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+
+  if (values.length === 1 || max === min) {
+    const y = fmt(max > 0 ? padTop + innerH * 0.45 : padTop + innerH);
+    const line = `M ${padX} ${y} L ${width - padX} ${y}`;
+    const area = `${line} L ${width - padX} ${height} L ${padX} ${height} Z`;
+    return { line, area };
+  }
+
+  const stepX = innerW / (values.length - 1);
+  const pts = values.map((v, i) => ({
+    x: padX + i * stepX,
+    y: padTop + innerH - ((v - min) / (max - min)) * innerH,
+  }));
+
+  // Compute monotone tangents so curves pass smoothly through every point
+  // without overshooting local minima or maxima.
+  const n = pts.length;
+  const slopes: number[] = new Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    slopes[i] = (pts[i + 1].y - pts[i].y) / stepX;
+  }
+
+  const tangents: number[] = new Array(n);
+  tangents[0] = slopes[0];
+  tangents[n - 1] = slopes[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    const prev = slopes[i - 1];
+    const next = slopes[i];
+    tangents[i] = prev * next <= 0 ? 0 : (2 * prev * next) / (prev + next);
+  }
+
+  const clampY = (y: number) => Math.max(padTop, Math.min(padTop + innerH, y));
+  let line = `M ${fmt(pts[0].x)} ${fmt(pts[0].y)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const cp1x = fmt(p0.x + stepX / 3);
+    const cp1y = fmt(clampY(p0.y + (tangents[i] * stepX) / 3));
+    const cp2x = fmt(p1.x - stepX / 3);
+    const cp2y = fmt(clampY(p1.y - (tangents[i + 1] * stepX) / 3));
+    line += ` C ${cp1x} ${cp1y} ${cp2x} ${cp2y} ${fmt(p1.x)} ${fmt(p1.y)}`;
+  }
+
+  const last = pts[n - 1];
+  const area = `${line} L ${fmt(last.x)} ${height} L ${fmt(pts[0].x)} ${height} Z`;
+  return { line, area };
+};
 
 const KpiSparkline: React.FC<{
   data: Array<Record<string, any>>;
@@ -26,38 +79,49 @@ const KpiSparkline: React.FC<{
   animationDelay?: number;
 }> = React.memo(({ data, dataKey, chartColor, animationDelay = 0 }) => {
   const rawId = useId();
-  const cleanId = rawId.replace(/:/g, '');
-  const gradientId = `kpi-spark-${cleanId}`;
+  const gradientId = `kpi-spark-${rawId.replace(/:/g, '')}`;
+  const reducedMotion = useReducedMotion();
+
+  const paths = useMemo(() => {
+    const values = data.map((entry) => {
+      const n = Number(entry?.[dataKey]);
+      return Number.isFinite(n) ? n : 0;
+    });
+    return buildSparklinePaths(values);
+  }, [data, dataKey]);
+
+  if (!paths) return null;
 
   return (
-    <ChartContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-      <AreaChart data={data} margin={SPARKLINE_MARGIN}>
+    <div
+      className={reducedMotion ? 'w-full h-full' : 'w-full h-full sparkline-reveal'}
+      style={reducedMotion ? undefined : { animationDelay: `${animationDelay}ms` }}
+    >
+      <svg
+        viewBox="0 0 120 40"
+        preserveAspectRatio="none"
+        className="w-full h-full overflow-visible block"
+        aria-hidden="true"
+      >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={chartColor} stopOpacity={0.3} />
-            <stop offset="65%" stopColor={chartColor} stopOpacity={0.08} />
+            <stop offset="0%" stopColor={chartColor} stopOpacity={0.28} />
+            <stop offset="65%" stopColor={chartColor} stopOpacity={0.07} />
             <stop offset="100%" stopColor={chartColor} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <YAxis hide domain={SPARKLINE_DOMAIN} />
-        <Area
-          type="monotone"
-          dataKey={dataKey}
+        <path d={paths.area} fill={`url(#${gradientId})`} />
+        <path
+          d={paths.line}
+          fill="none"
           stroke={chartColor}
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
-          fill={`url(#${gradientId})`}
-          fillOpacity={1}
-          dot={false}
-          activeDot={{ r: 3.5, fill: chartColor, stroke: '#ffffff', strokeWidth: 2 }}
-          isAnimationActive={true}
-          animationBegin={animationDelay}
-          animationDuration={SPARKLINE_DURATION}
-          animationEasing="ease-out"
+          vectorEffect="non-scaling-stroke"
         />
-      </AreaChart>
-    </ChartContainer>
+      </svg>
+    </div>
   );
 });
 
@@ -84,7 +148,7 @@ const AnimatedKpiValue: React.FC<{
   rawValue?: number;
   valueTestId?: string;
 }> = React.memo(({ value, rawValue, valueTestId }) => {
-  const animatedValue = useCountUp(rawValue || 0, 900);
+  const animatedValue = useCountUp(rawValue || 0);
   const displayValue =
     rawValue !== undefined ? numberFormatter.format(animatedValue) : value;
 
@@ -117,7 +181,6 @@ export const KPICard = React.memo(({
   valueTestId,
   loading = false,
 }: KPICardProps) => {
-
   const skeletonBody = (
     <div className="flex flex-col gap-4 w-full">
       <div className="flex justify-between items-start w-full relative z-10">
@@ -176,14 +239,14 @@ export const KPICard = React.memo(({
   );
 
   const baseClassName =
-    'bg-white border border-slate-200 p-5 flex flex-col gap-4 text-left w-full relative overflow-hidden min-w-0 min-h-[212px]';
+    'bg-white border border-slate-200 p-5 flex flex-col gap-4 text-left w-full relative overflow-hidden min-w-0 min-h-[212px] rounded-xl';
 
   if (onClick) {
     return (
       <button
         type="button"
         onClick={onClick}
-        className={`${baseClassName} cursor-pointer hover:border-systemBlue/50 hover:bg-slate-50/50 hover:-translate-y-0.5 hover:shadow-md transition-[transform,border-color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+        className={`${baseClassName} motion-lift cursor-pointer hover:border-systemBlue/50 hover:bg-slate-50/50 transition-colors duration-base ease-out`}
         style={{ minWidth: 0 }}
         aria-busy={loading || undefined}
         data-testid={loading ? 'kpi-card-skeleton' : undefined}

@@ -1,3 +1,6 @@
+/* Motion tokens, keyframes, presence + reduced-motion rules. Must stay first. */
+@import './motion/motion.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -27,25 +30,18 @@
   textarea:focus {
     outline: none;
     background-color: #fff !important;
-    box-shadow: none !important;
     border-color: #007aff !important;
-    transition: border-color 180ms ease, background-color 180ms ease;
-  }
-
-  button {
     transition:
-      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-      color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      border-color var(--motion-fast) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out);
   }
 
-  button:not(:disabled):active {
-    transform: scale3d(0.975, 0.975, 1);
+  /* Mouse focus stays clean; keyboard focus gets the ring from motion.css. */
+  input:focus:not(:focus-visible),
+  select:focus:not(:focus-visible),
+  textarea:focus:not(:focus-visible) {
+    box-shadow: none !important;
   }
-
-
 
   /* iOS styled container cards. Solid fill keeps foreground text crisp —
      a translucent backdrop-filter layer softens glyph edges. */
@@ -54,15 +50,16 @@
   }
 
   .ios-input {
-    @apply bg-systemGray-6 border border-slate-200/70 rounded-ios px-4 py-3 text-slate-800 placeholder-slate-400 font-medium transition-[border-color, background-color] duration-200;
+    @apply bg-systemGray-6 border border-slate-200/70 rounded-ios px-4 py-3 text-slate-800 placeholder-slate-400 font-medium transition-[border-color,background-color] duration-200;
   }
 
+  /* Press feedback comes from the global button rule in motion.css. */
   .ios-btn-primary {
-    @apply bg-systemBlue text-white rounded-ios px-5 py-3 font-semibold shadow-sm active:scale-95;
+    @apply bg-systemBlue text-white rounded-ios px-5 py-3 font-semibold shadow-sm;
   }
 
   .ios-btn-secondary {
-    @apply bg-systemGray-6 text-systemBlue rounded-ios px-5 py-3 font-semibold active:scale-95;
+    @apply bg-systemGray-6 text-systemBlue rounded-ios px-5 py-3 font-semibold;
   }
 
   .ios-page-title {
@@ -120,168 +117,6 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
-  }
-
-  /*
-   * Routed view container. Only the main content area enters, so header/sidebar stay rock-steady.
-   * Pure opacity + subtle translate3d keeps view switches crisp and GPU-composited at 60/120fps.
-   */
-  .app-view {
-    animation: appViewEnter 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
-  }
-
-  /* Shared one-by-one entrance for small card grids. */
-  .stagger-in>* {
-    animation: contentRiseIn 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-
-  .stagger-in>*:nth-child(1) {
-    animation-delay: 0ms;
-  }
-
-  .stagger-in>*:nth-child(2) {
-    animation-delay: 36ms;
-  }
-
-  .stagger-in>*:nth-child(3) {
-    animation-delay: 72ms;
-  }
-
-  .stagger-in>*:nth-child(4) {
-    animation-delay: 108ms;
-  }
-
-  .stagger-in>*:nth-child(5) {
-    animation-delay: 144ms;
-  }
-
-  .stagger-in>*:nth-child(n + 6) {
-    animation-delay: 170ms;
-  }
-
-  /* Lightweight card sequencing capped strictly so 60fps compositor limits are never exceeded. */
-  .stagger-sequence>* {
-    animation: contentRiseIn 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-
-  .stagger-sequence>*:nth-child(1) {
-    animation-delay: 0ms;
-  }
-
-  .stagger-sequence>*:nth-child(2) {
-    animation-delay: 32ms;
-  }
-
-  .stagger-sequence>*:nth-child(3) {
-    animation-delay: 64ms;
-  }
-
-  .stagger-sequence>*:nth-child(4) {
-    animation-delay: 96ms;
-  }
-
-  .stagger-sequence>*:nth-child(5) {
-    animation-delay: 128ms;
-  }
-
-  .stagger-sequence>*:nth-child(6) {
-    animation-delay: 150ms;
-  }
-
-  /* Cap simultaneous GPU transform layers at 6; trailing items reveal with pure opacity. */
-  .stagger-sequence>*:nth-child(n + 7) {
-    animation: smoothFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) 165ms backwards;
-  }
-
-  /* Table rows use pure opacity wave to avoid simultaneous GPU transform layers on load/scroll. */
-  tbody.stagger-sequence>tr {
-    animation: smoothFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-
-  tbody.stagger-sequence>tr:nth-child(1) {
-    animation-delay: 0ms;
-  }
-
-  tbody.stagger-sequence>tr:nth-child(2) {
-    animation-delay: 8ms;
-  }
-
-  tbody.stagger-sequence>tr:nth-child(3) {
-    animation-delay: 16ms;
-  }
-
-  tbody.stagger-sequence>tr:nth-child(4) {
-    animation-delay: 24ms;
-  }
-
-  tbody.stagger-sequence>tr:nth-child(5) {
-    animation-delay: 32ms;
-  }
-
-  tbody.stagger-sequence>tr:nth-child(6) {
-    animation-delay: 40ms;
-  }
-
-  tbody.stagger-sequence>tr:nth-child(7) {
-    animation-delay: 48ms;
-  }
-
-  tbody.stagger-sequence>tr:nth-child(n + 8) {
-    animation-delay: 56ms;
-  }
-
-  .content-ready {
-    animation: contentReady 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .skeleton-wave::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    transform: translate3d(-120%, 0, 0);
-    will-change: transform;
-    background: linear-gradient(100deg,
-        rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0) 24%,
-        rgba(255, 255, 255, 0.28) 40%,
-        rgba(255, 255, 255, 0.54) 50%,
-        rgba(255, 255, 255, 0.28) 60%,
-        rgba(255, 255, 255, 0) 76%,
-        rgba(255, 255, 255, 0) 100%);
-    animation: skeletonWave 1.75s linear infinite;
-    pointer-events: none;
-  }
-
-  .brand-entry {
-    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .brand-entry-logos {
-    animation: brandLogoPop 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
-  }
-
-  .brand-entry-title {
-    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
-  }
-
-  .signup-entry-shell {
-    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .signup-entry-header {
-    animation: brandLogoPop 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
-  }
-
-  .signup-entry-card {
-    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
-  }
-
-  .login-entry-shell {
-    animation: brandFadeRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .login-entry-card {
-    animation: brandLogoPop 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
   }
 }
 
@@ -352,38 +187,6 @@ main::-webkit-scrollbar-thumb {
   background-clip: padding-box;
 }
 
-.form-header-enter {
-  animation: formHeaderEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.form-step-rail {
-  animation: formStepRailEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
-}
-
-@keyframes formHeaderEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, -10px, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes formStepRailEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(12px, 0, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 main::-webkit-scrollbar-thumb:hover {
   background: rgba(30, 58, 138, 0.65);
   background-clip: padding-box;
@@ -418,8 +221,6 @@ main::-webkit-scrollbar-thumb:hover {
   }
 
   * {
-    animation: none !important;
-    transition: none !important;
     backdrop-filter: none !important;
   }
 }
@@ -428,303 +229,6 @@ main::-webkit-scrollbar-thumb:hover {
 .rounded-3xl,
 .rounded-\[2\.5rem\] {
   will-change: auto;
-}
-
-@keyframes appViewEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes contentRiseIn {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes twEnter {
-  from {
-    opacity: var(--tw-enter-opacity, 1);
-    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), 1);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-}
-
-@keyframes contentReady {
-  from {
-    opacity: 0.01;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes skeletonWave {
-  0% {
-    transform: translate3d(-120%, 0, 0);
-  }
-
-  100% {
-    transform: translate3d(120%, 0, 0);
-  }
-}
-
-@keyframes brandFadeRise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes brandLogoPop {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale3d(0.96, 0.96, 1);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-}
-
-/* Pure-opacity vertical cascade for heavy SVG/chart containers so Recharts draws stay crisp */
-.stagger-fade>* {
-  animation: smoothFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.stagger-fade>*:nth-child(1) {
-  animation-delay: 0ms;
-}
-
-.stagger-fade>*:nth-child(2) {
-  animation-delay: 30ms;
-}
-
-.stagger-fade>*:nth-child(3) {
-  animation-delay: 60ms;
-}
-
-.stagger-fade>*:nth-child(4) {
-  animation-delay: 90ms;
-}
-
-.stagger-fade>*:nth-child(n + 5) {
-  animation-delay: 110ms;
-}
-
-/* Lightweight compositor utilities backing animate-in / fade-in / slide-in-from-* / zoom-in-95 */
-.animate-in {
-  animation: twEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-in.duration-200 {
-  animation-duration: 200ms;
-}
-
-.animate-in.duration-300 {
-  animation-duration: 300ms;
-}
-
-.animate-in.duration-500 {
-  animation-duration: 400ms;
-}
-
-.animate-in.duration-700 {
-  animation-duration: 480ms;
-}
-
-.animate-in.duration-800 {
-  animation-duration: 800ms;
-}
-
-.animate-in.delay-200 {
-  animation-delay: 120ms;
-}
-
-.fade-in {
-  --tw-enter-opacity: 0;
-}
-
-.zoom-in-95 {
-  --tw-enter-scale: 0.95;
-}
-
-.slide-in-from-top-2 {
-  --tw-enter-translate-y: -8px;
-}
-
-.slide-in-from-top-4 {
-  --tw-enter-translate-y: -16px;
-}
-
-.slide-in-from-bottom-2 {
-  --tw-enter-translate-y: 8px;
-}
-
-.slide-in-from-bottom-4 {
-  --tw-enter-translate-y: 16px;
-}
-
-.slide-in-from-right-4 {
-  --tw-enter-translate-x: 16px;
-}
-
-/* Data Reveal & Transition Utilities — GPU-composited zero-dip crossfade */
-.transition-wrapper {
-  position: relative;
-  width: 100%;
-}
-
-.transition-skeleton-layer {
-  width: 100%;
-}
-
-.transition-skeleton-layer--active {
-  position: relative;
-  opacity: 1;
-}
-
-.transition-skeleton-layer--enter {
-  animation: smoothFadeIn 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-
-.transition-skeleton-layer--preparing {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 20;
-  pointer-events: none;
-  opacity: 1;
-  will-change: opacity;
-}
-
-.transition-skeleton-layer--revealing {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 20;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 440ms cubic-bezier(0.32, 0.72, 0, 1);
-  will-change: opacity;
-}
-
-/* Quiet and flatten skeleton shimmer layers the moment content begins revealing
-   so the GPU composites one clean dissolving layer with zero shimmer streak. */
-.transition-skeleton-layer--preparing .skeleton-wave::after,
-.transition-skeleton-layer--revealing .skeleton-wave::after {
-  animation-play-state: paused;
-  opacity: 0;
-  transition: opacity 160ms ease-out;
-  will-change: auto;
-}
-
-.transition-content-layer {
-  position: relative;
-  z-index: 0;
-  width: 100%;
-}
-
-.transition-content-layer--preparing {
-  opacity: 0;
-  will-change: opacity;
-}
-
-/* Hold child CSS animations at t=0 on frame 0 so they start in exact sync
-   with the GPU crossfade on frame 1 rather than burning frames hidden. */
-.transition-content-layer--preparing *,
-.transition-content-layer--preparing *::before,
-.transition-content-layer--preparing *::after {
-  animation-play-state: paused !important;
-}
-
-.transition-content-layer--preparing.transition-content-layer--rise {
-  transform: translate3d(0, 3px, 0);
-  will-change: opacity, transform;
-}
-
-.transition-content-layer--revealing {
-  opacity: 1;
-  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity;
-}
-
-.transition-content-layer--revealing.transition-content-layer--rise {
-  transform: translate3d(0, 0, 0);
-  transition:
-    opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
-}
-
-.transition-content-layer--ready {
-  opacity: 1;
-}
-
-.transition-content-layer--mount {
-  animation: smoothFadeIn 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-
-/* Initial auth splash dissolve */
-.app-splash-exit {
-  opacity: 0;
-  transition: opacity 380ms cubic-bezier(0.32, 0.72, 0, 1);
-  pointer-events: none;
-}
-
-.transition-wrapper-skeleton {
-  opacity: 1;
-}
-
-.transition-skeleton-fade-out {
-  animation: skeletonCrossfadeOut 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.transition-fade-out {
-  animation: smoothFadeOut 200ms ease-in forwards;
-}
-
-.transition-fade-in {
-  animation: smoothFadeIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.transition-content-soft {
-  animation: contentRevealSoft 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* Modal entrance: backdrop settles first, panel lifts in quickly.
-     Reduced-motion users get the fade without movement. */
-.modal-backdrop-in {
-  animation: modalBackdropIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.modal-panel-in {
-  animation: modalPanelIn 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .id-card-flip-shell {
@@ -739,13 +243,12 @@ main::-webkit-scrollbar-thumb:hover {
   aspect-ratio: 856 / 539.8;
 }
 
+/* Timing lives in motion.css (.id-card-flip-stage transition). */
 .id-card-flip-stage {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
   transform-origin: center center;
-  transition: transform 800ms cubic-bezier(0.2, 0.78, 0.2, 1);
-  will-change: transform;
 }
 
 .id-card-face {
@@ -788,277 +291,5 @@ main::-webkit-scrollbar-thumb:hover {
   .id-modal-photo-panel {
     border-right: 0;
     border-bottom: 1px solid #d5deea;
-  }
-}
-
-.stagger-1 {
-  animation-delay: 30ms;
-}
-
-.stagger-2 {
-  animation-delay: 60ms;
-}
-
-.stagger-3 {
-  animation-delay: 90ms;
-}
-
-.stagger-4 {
-  animation-delay: 120ms;
-}
-
-.stagger-5 {
-  animation-delay: 150ms;
-}
-
-.chart-reveal {
-  animation: chartReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  contain: layout style;
-}
-
-.dashboard-chart-card {
-  transition: box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease;
-}
-
-.dashboard-chart-card:hover {
-  border-color: rgb(203 213 225);
-  box-shadow: 0 10px 28px -14px rgba(15, 23, 42, 0.14);
-}
-
-.dashboard-gender-bar {
-  transform-origin: left center;
-  transition: transform 800ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes skeletonCrossfadeOut {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes smoothFadeOut {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-
-  to {
-    opacity: 0;
-    transform: translate3d(0, -4px, 0);
-  }
-}
-
-@keyframes smoothFadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes skeletonShellIn {
-  from {
-    opacity: 0.01;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes smoothFadeInScale {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes contentRevealSoft {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes modalBackdropIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes modalPanelIn {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 16px, 0) scale3d(0.975, 0.975, 1);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-}
-
-@keyframes chartReveal {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-.toast-enter {
-  animation: toastEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.toast-exit {
-  animation: toastExit 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-
-@keyframes toastEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, -10px, 0) scale3d(0.985, 0.985, 1);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-}
-
-@keyframes toastExit {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-
-  to {
-    opacity: 0;
-    transform: translate3d(0, -10px, 0) scale3d(0.97, 0.97, 1);
-  }
-}
-
-.toast-progress-bar {
-  transform-origin: left center;
-  will-change: transform;
-  animation-name: toastProgressBar;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-
-@keyframes toastProgressBar {
-  from {
-    transform: scaleX(1);
-  }
-
-  to {
-    transform: scaleX(0);
-  }
-}
-
-/* Search result rows: soft rise-in with per-row stagger.
-   Parent sets --sr-index (0-based) per row; tbody re-mounts per result
-   set (React key) so the animation replays on every new search. */
-.search-row-in {
-  animation: contentRiseIn 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(min(var(--sr-index, 0), 10) * 26ms);
-}
-
-/* Search clear button: gentle pop-in */
-.search-clear-in {
-  animation: searchClearIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes searchClearIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-  main {
-    scroll-behavior: auto;
-  }
-
-  .form-header-enter,
-  .form-step-rail,
-  .search-row-in,
-  .search-clear-in,
-  .transition-wrapper-skeleton,
-  .transition-skeleton-layer--enter,
-  .transition-content-layer--mount,
-  .transition-skeleton-fade-out,
-  .transition-fade-out,
-  .transition-fade-in,
-  .transition-content-soft,
-  .content-ready,
-  .app-view,
-  .animate-in,
-  .stagger-in>*,
-  .stagger-sequence>*,
-  .stagger-fade>*,
-  .brand-entry,
-  .brand-entry-logos,
-  .brand-entry-title,
-  .signup-entry-shell,
-  .signup-entry-header,
-  .signup-entry-card,
-  .login-entry-shell,
-  .login-entry-card,
-  .toast-enter,
-  .toast-exit,
-  .toast-progress-bar,
-  .chart-reveal,
-  .dashboard-chart-card,
-  .dashboard-gender-bar {
-    animation: none;
-  }
-
-  .skeleton-wave::after {
-    animation: none;
-    opacity: 0;
-  }
-
-  .transition-wrapper,
-  .transition-skeleton-layer--revealing,
-  .transition-content-layer--revealing,
-  .app-splash-exit,
-  .dashboard-gender-bar,
-  .id-card-flip-stage {
-    transition: none !important;
-  }
-
-  .modal-backdrop-in {
-    animation-duration: 0.12s;
-  }
-
-  .modal-panel-in {
-    animation: smoothFadeIn 0.14s ease-out both;
-    will-change: auto;
   }
 }

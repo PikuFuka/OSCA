@@ -19,11 +19,11 @@ const filterPhoneNumber = (val: string) => {
 };
 
 
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import TransitionWrapper from './TransitionWrapper';
 import Skeleton from './Skeleton';
 import { RegistrySkeleton } from './skeletons';
-import { createPortal } from 'react-dom';
+import { ModalShell, Popover } from '../motion';
 import { Search, Edit2, Award, MapPin, X, User, Users, Calendar, Home, CreditCard, Phone, HeartPulse, IdCard, Trash2, UserX, Camera, Upload, Printer, RotateCw, QrCode, ArrowLeft, Move, Loader2, Save, Eye, FileText, FileCheck, Clock, Edit2Icon, ChevronLeft, ChevronRight, Filter, ArrowUpDown, FileSpreadsheet } from 'lucide-react';
 import { SeniorCitizen, CurrentUser, INITIAL_ID_CONFIG, ViewType } from '../types';
 import { seniorsAPI, activityLogsAPI, reportsAPI } from '../services/api';
@@ -241,6 +241,218 @@ const InfoField = ({ label, value, className = "" }: { label: string, value: str
   </div>
 );
 
+const ProfileDetail = React.memo(({ icon: Icon, label, value, colorClass = "text-slate-800" }: any) => (
+  <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100 hover:border-blue-100 transition-colors">
+    <div className="mt-0.5 text-slate-400"><Icon size={18} /></div>
+    <div>
+      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">{label}</p>
+      <p className={`text-base font-bold ${colorClass}`}>{value}</p>
+    </div>
+  </div>
+));
+
+const getMemberOscaId = (senior: any) => {
+  return senior?.oscaId || senior?.osca_id || senior?.id || '';
+};
+
+const getDisplayCategory = (status: string) => {
+  if (!status) return 'Indigent';
+  const s = status.toLowerCase();
+  if (s.includes('national') || s === 'social pensioner') return 'National';
+  if (s.includes('local')) return 'Local';
+  if (s.includes('pensioner') && !s.includes('social')) return 'Pensioner';
+  if (s === 'none') return 'None';
+  if (s.includes('indigent')) return 'Indigent';
+  return 'None';
+};
+
+const formatIdDisplayName = (senior: SeniorCitizen) => {
+  if (!senior) return '';
+  const lastName = (senior.lastName || (senior as any).last_name)?.trim() || '';
+  const firstName = (senior.firstName || (senior as any).first_name)?.trim() || '';
+  const middleName = (senior.middleName || (senior as any).middle_name)?.trim() || '';
+  const extensionName = (senior.extensionName || (senior as any).extension_name)?.trim() || '';
+
+  const orderedName = [
+    lastName ? `${lastName},` : '',
+    firstName,
+    extensionName,
+    middleName,
+  ].filter(Boolean).join(' ');
+
+  if (orderedName) return orderedName;
+
+  if (senior.name) {
+    if (extensionName && !senior.name.toLowerCase().includes(extensionName.toLowerCase())) {
+      return `${senior.name} ${extensionName}`.trim();
+    }
+    return senior.name;
+  }
+
+  return '';
+};
+
+const getMemberDisplayName = (senior: SeniorCitizen) => {
+  if (!senior) return '';
+  const ext = (senior.extensionName || (senior as any).extension_name)?.trim() || '';
+  if (senior.name) {
+    if (ext && !senior.name.toLowerCase().includes(ext.toLowerCase())) {
+      return `${senior.name} ${ext}`.trim();
+    }
+    return senior.name;
+  }
+  return formatIdDisplayName(senior);
+};
+
+interface MemberTableRowProps {
+  senior: SeniorCitizen;
+  canGenerateID: boolean;
+  isAdmin: boolean;
+  onView: (senior: SeniorCitizen) => void;
+  onEdit: (senior: SeniorCitizen) => void;
+  onGenerateId: (senior: SeniorCitizen) => void;
+  onDecease: (senior: SeniorCitizen) => void;
+  onDelete: (senior: SeniorCitizen) => void;
+}
+
+const MemberTableRow: React.FC<MemberTableRowProps> = React.memo(({
+  senior,
+  canGenerateID,
+  isAdmin,
+  onView,
+  onEdit,
+  onGenerateId,
+  onDecease,
+  onDelete,
+}) => {
+  const displayName = getMemberDisplayName(senior);
+  const formattedUpdated = useMemo(
+    () =>
+      senior.updatedAt
+        ? new Date(senior.updatedAt).toLocaleString('en-US', {
+            month: 'short',
+            day: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : 'N/A',
+    [senior.updatedAt]
+  );
+
+  return (
+    <tr
+      className="group hover:bg-slate-50/60 transition-colors cursor-pointer"
+      onClick={() => onView(senior)}
+    >
+      {/* Identity */}
+      <td className="px-5 py-4">
+        <div className="flex items-center gap-3">
+          <div className="relative shrink-0">
+            <TableAvatar name={displayName} photo={senior.idPhoto} />
+            <span className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
+              senior.status === 'Active' ? 'bg-emerald-500' :
+              senior.status === 'Pending' ? 'bg-amber-500' :
+              'bg-slate-400'
+            }`} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold text-slate-900 leading-tight truncate uppercase group-hover:text-systemBlue transition-colors">{displayName}</p>
+            <p className="text-[11px] font-medium text-slate-400 tracking-wider mt-0.5 truncate tabular-nums">{getMemberOscaId(senior)}</p>
+          </div>
+        </div>
+      </td>
+
+      {/* Age / Locality */}
+      <td className="px-5 py-4 text-center">
+        <div className="flex flex-col items-center">
+          <span className="text-[13px] font-bold text-slate-800 tabular-nums">{senior.age} yrs</span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5 truncate"><MapPin size={11} className="shrink-0" />Brgy. {senior.barangay}</span>
+        </div>
+      </td>
+
+      {/* Category */}
+      <td className="px-5 py-4">
+        <div className="flex items-center justify-center">
+          <CategoryPill label={getDisplayCategory(senior.pensionStatus)} />
+        </div>
+      </td>
+
+      {/* Status */}
+      <td className="px-5 py-4">
+        <div className="flex items-center justify-center">
+          <StatusPill status={senior.status} />
+        </div>
+      </td>
+
+      {/* Modified */}
+      <td className="px-5 py-4 text-center">
+        <p className="text-[11px] font-medium text-slate-500 tabular-nums">{formattedUpdated}</p>
+      </td>
+
+      {/* Actions */}
+      <td className="px-6 py-4 text-right">
+        <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+          <TableActionButton
+            title="Inspect Details"
+            tone="view"
+            size="md"
+            onClick={(e) => { e.stopPropagation(); onView(senior); }}
+          >
+            <Eye size={16} strokeWidth={2.5} />
+          </TableActionButton>
+
+          {canGenerateID && (
+            <TableActionButton
+              title="Edit Record"
+              tone="neutral"
+              size="md"
+              onClick={(e) => { e.stopPropagation(); onEdit(senior); }}
+            >
+              <Edit2 size={16} strokeWidth={2.5} />
+            </TableActionButton>
+          )}
+
+          {canGenerateID && (
+            <TableActionButton
+              title={senior.status === 'Active' ? "Generate ID" : "Approval Restricted"}
+              tone="success"
+              size="md"
+              disabled={senior.status !== 'Active'}
+              onClick={(e) => { e.stopPropagation(); onGenerateId(senior); }}
+            >
+              <IdCard size={16} strokeWidth={2.5} />
+            </TableActionButton>
+          )}
+
+          {isAdmin && (
+            <>
+              {senior.status !== 'Deceased' && (
+                <TableActionButton
+                  title="Mark as Deceased"
+                  tone="warning"
+                  size="md"
+                  onClick={(e) => { e.stopPropagation(); onDecease(senior); }}
+                >
+                  <UserX size={16} strokeWidth={2.5} />
+                </TableActionButton>
+              )}
+              <TableActionButton
+                title="Delete Member"
+                tone="danger"
+                size="md"
+                onClick={(e) => { e.stopPropagation(); onDelete(senior); }}
+              >
+                <Trash2 size={16} strokeWidth={2.5} />
+              </TableActionButton>
+            </>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+});
+
 const MemberRegistry: React.FC<RegistryProps> = ({
   currentUser,
   notify,
@@ -456,10 +668,6 @@ const MemberRegistry: React.FC<RegistryProps> = ({
     openMemberById(initialMemberId, false);
   }, [initialMemberId]);
 
-  const getMemberOscaId = (senior: any) => {
-    return senior?.oscaId || senior?.osca_id || senior?.id || '';
-  };
-
   const resolveEditExtension = (member: any) => {
     const middleName = member.middleName || member.middle_name || '';
     const extensionName =
@@ -658,29 +866,49 @@ const MemberRegistry: React.FC<RegistryProps> = ({
     const { type, senior } = confirmState;
     if (!senior || !type) return;
 
+    const prevSeniors = seniors;
+    const prevTotalCount = totalCount;
+    const prevTotalPages = totalPages;
+    const prevPage = page;
+
+    // Optimistic UI: apply status/deletion immediately and roll back on failure.
+    setConfirmState({ isOpen: false, type: null, senior: null });
+    if (type === 'Delete') {
+      setSeniors((prev) => prev.filter((s) => s.id !== senior.id));
+      const nextTotalCount = Math.max(0, totalCount - 1);
+      const nextTotalPages = Math.max(1, Math.ceil(nextTotalCount / itemsPerPage));
+      setTotalCount(nextTotalCount);
+      setTotalPages(nextTotalPages);
+      if (page > nextTotalPages) setPage(nextTotalPages);
+    } else if (type === 'Decease') {
+      setSeniors((prev) =>
+        prev.map((s) =>
+          s.id === senior.id
+            ? { ...s, status: 'Deceased', oscaId: undefined, formerOscaId: (senior as any).oscaId || senior.id }
+            : s
+        )
+      );
+    }
+
     setIsProcessing(true);
     try {
       const recordId = (senior as any).recordId ?? senior.id;
       if (type === 'Delete') {
         await seniorsAPI.delete(recordId as any);
-        setSeniors(prev => prev.filter(s => s.id !== senior.id));
-        const nextTotalCount = Math.max(0, totalCount - 1);
-        const nextTotalPages = Math.max(1, Math.ceil(nextTotalCount / itemsPerPage));
-        setTotalCount(nextTotalCount);
-        setTotalPages(nextTotalPages);
-        if (page > nextTotalPages) setPage(nextTotalPages);
         notify(`Record for ${senior.name} has been deleted. Its OSCA ID is now available for reuse.`, 'error');
       } else if (type === 'Decease') {
         await seniorsAPI.markDeceased(recordId as any, new Date().toISOString().split('T')[0]);
-        setSeniors(prev => prev.map(s => s.id === senior.id ? { ...s, status: 'Deceased', oscaId: undefined, formerOscaId: (senior as any).oscaId || senior.id } : s));
         notify(`Status for ${senior.name} marked as Deceased. Its OSCA ID is now available for reuse.`, 'warning');
       }
     } catch (error: any) {
       console.error(error);
+      setSeniors(prevSeniors);
+      setTotalCount(prevTotalCount);
+      setTotalPages(prevTotalPages);
+      setPage(prevPage);
       notify(`Failed to perform ${type.toLowerCase()} action.`, 'error');
     } finally {
       setIsProcessing(false);
-      setConfirmState({ isOpen: false, type: null, senior: null });
     }
   };
 
@@ -1133,65 +1361,22 @@ const MemberRegistry: React.FC<RegistryProps> = ({
       }, 500);
   };
 
-  const ProfileDetail = ({ icon: Icon, label, value, colorClass = "text-slate-800" }: any) => (
-    <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100 hover:border-blue-100 transition-colors">
-      <div className="mt-0.5 text-slate-400"><Icon size={18} /></div>
-      <div>
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">{label}</p>
-        <p className={`text-base font-bold ${colorClass}`}>{value}</p>
-      </div>
-    </div>
-  );
+  const rowActionsRef = useRef({
+    onView: handleViewDetails,
+    onEdit: openEditMember,
+    onGenerateId: handleGenerateID,
+    onDecease: (senior: SeniorCitizen) => setConfirmState({ isOpen: true, type: 'Decease', senior }),
+    onDelete: (senior: SeniorCitizen) => setConfirmState({ isOpen: true, type: 'Delete', senior }),
+  });
+  rowActionsRef.current.onView = handleViewDetails;
+  rowActionsRef.current.onEdit = openEditMember;
+  rowActionsRef.current.onGenerateId = handleGenerateID;
 
-  // Helper to map pensionStatus string to display category
-  const getDisplayCategory = (status: string) => {
-    if (!status) return 'Indigent';
-    const s = status.toLowerCase();
-    if (s.includes('national') || s === 'social pensioner') return 'National';
-    if (s.includes('local')) return 'Local';
-    if (s.includes('pensioner') && !s.includes('social')) return 'Pensioner';
-    if (s === 'none') return 'None';
-    if (s.includes('indigent')) return 'Indigent';
-    return 'None'; // Default to None if unknown
-  };
-
-  const formatIdDisplayName = (senior: SeniorCitizen) => {
-    if (!senior) return '';
-    const lastName = (senior.lastName || (senior as any).last_name)?.trim() || '';
-    const firstName = (senior.firstName || (senior as any).first_name)?.trim() || '';
-    const middleName = (senior.middleName || (senior as any).middle_name)?.trim() || '';
-    const extensionName = (senior.extensionName || (senior as any).extension_name)?.trim() || '';
-
-    const orderedName = [
-      lastName ? `${lastName},` : '',
-      firstName,
-      extensionName,
-      middleName,
-    ].filter(Boolean).join(' ');
-
-    if (orderedName) return orderedName;
-
-    if (senior.name) {
-      if (extensionName && !senior.name.toLowerCase().includes(extensionName.toLowerCase())) {
-        return `${senior.name} ${extensionName}`.trim();
-      }
-      return senior.name;
-    }
-
-    return '';
-  };
-
-  const getMemberDisplayName = (senior: SeniorCitizen) => {
-    if (!senior) return '';
-    const ext = (senior.extensionName || (senior as any).extension_name)?.trim() || '';
-    if (senior.name) {
-      if (ext && !senior.name.toLowerCase().includes(ext.toLowerCase())) {
-        return `${senior.name} ${ext}`.trim();
-      }
-      return senior.name;
-    }
-    return formatIdDisplayName(senior);
-  };
+  const onRowView = useCallback((s: SeniorCitizen) => rowActionsRef.current.onView(s), []);
+  const onRowEdit = useCallback((s: SeniorCitizen) => rowActionsRef.current.onEdit(s), []);
+  const onRowGenerateId = useCallback((s: SeniorCitizen) => rowActionsRef.current.onGenerateId(s), []);
+  const onRowDecease = useCallback((s: SeniorCitizen) => rowActionsRef.current.onDecease(s), []);
+  const onRowDelete = useCallback((s: SeniorCitizen) => rowActionsRef.current.onDelete(s), []);
 
   const filtersActive =
     searchTerm !== '' ||
@@ -1336,6 +1521,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({
           <div className="relative shrink-0" ref={dropdownRef}>
             <button
               type="button"
+              aria-expanded={filtersOpen}
               onClick={() => setFiltersOpen((o) => !o)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[13px] font-semibold shadow-sm transition-colors ${filtersOpen || activeFilterCount > 0 ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}`}
             >
@@ -1346,8 +1532,11 @@ const MemberRegistry: React.FC<RegistryProps> = ({
               )}
             </button>
 
-            {filtersOpen && (
-              <div className="absolute right-0 top-full mt-2 w-[300px] bg-white border border-slate-200 rounded-2xl shadow-xl shadow-slate-200/60 p-4 space-y-4 z-50 origin-top-right animate-in fade-in zoom-in-95 duration-200">
+            <Popover
+              open={filtersOpen}
+              origin="top right"
+              className="absolute right-0 top-full mt-2 w-[min(300px,calc(100vw-2rem))] bg-white border border-slate-200 rounded-2xl shadow-xl shadow-slate-200/60 p-4 space-y-4 z-50"
+            >
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Barangay</p>
                   <div className="relative">
@@ -1461,8 +1650,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
+            </Popover>
           </div>
 
           {/* Generate Report Button on Toolbar */}
@@ -1539,128 +1727,19 @@ const MemberRegistry: React.FC<RegistryProps> = ({
               <tbody
                 className="divide-y divide-slate-50 stagger-sequence"
               >
-                {displayedSeniors.length > 0 ? displayedSeniors.map((senior, idx) => {
-                  return (
-                  <tr
+                {displayedSeniors.length > 0 ? displayedSeniors.map((senior) => (
+                  <MemberTableRow
                     key={senior.id}
-                    className="group hover:bg-slate-50/60 transition-colors cursor-pointer"
-                    onClick={() => handleViewDetails(senior)}
-                  >
-                    {/* Identity */}
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="relative shrink-0">
-                          <TableAvatar name={getMemberDisplayName(senior)} photo={senior.idPhoto} />
-                          <span className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
-                            senior.status === 'Active' ? 'bg-emerald-500' : 
-                            senior.status === 'Pending' ? 'bg-amber-500' : 
-                            'bg-slate-400'
-                          }`} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-[13px] font-bold text-slate-900 leading-tight truncate uppercase group-hover:text-systemBlue transition-colors">{getMemberDisplayName(senior)}</p>
-                          <p className="text-[11px] font-medium text-slate-400 tracking-wider mt-0.5 truncate tabular-nums">{getMemberOscaId(senior)}</p>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Age / Locality */}
-                    <td className="px-5 py-4 text-center">
-                      <div className="flex flex-col items-center">
-                        <span className="text-[13px] font-bold text-slate-800 tabular-nums">{senior.age} yrs</span>
-                        <span className="flex items-center gap-1 text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5 truncate"><MapPin size={11} className="shrink-0" />Brgy. {senior.barangay}</span>
-                      </div>
-                    </td>
-
-                    {/* Category */}
-                    <td className="px-5 py-4">
-                      <div className="flex items-center justify-center">
-                        <CategoryPill label={getDisplayCategory(senior.pensionStatus)} />
-                      </div>
-                    </td>
-
-                    {/* Status */}
-                    <td className="px-5 py-4">
-                      <div className="flex items-center justify-center">
-                        <StatusPill status={senior.status} />
-                      </div>
-                    </td>
-
-                    {/* Modified */}
-                    <td className="px-5 py-4 text-center">
-                       <p className="text-[11px] font-medium text-slate-500 tabular-nums">
-                         {senior.updatedAt ? new Date(senior.updatedAt).toLocaleString('en-US', { 
-                           month: 'short', 
-                           day: '2-digit', 
-                           year: 'numeric',
-                           hour: '2-digit',
-                           minute: '2-digit'
-                         }) : 'N/A'}
-                       </p>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                        <TableActionButton
-                          title="Inspect Details"
-                          tone="view"
-                          size="md"
-                          onClick={(e) => { e.stopPropagation(); handleViewDetails(senior); }}
-                        >
-                          <Eye size={16} strokeWidth={2.5} />
-                        </TableActionButton>
-
-                        {canGenerateID && (
-                          <TableActionButton
-                            title="Edit Record"
-                            tone="neutral"
-                            size="md"
-                            onClick={(e) => { e.stopPropagation(); openEditMember(senior); }}
-                          >
-                            <Edit2 size={16} strokeWidth={2.5} />
-                          </TableActionButton>
-                        )}
-
-                        {canGenerateID && (
-                          <TableActionButton
-                            title={senior.status === 'Active' ? "Generate ID" : "Approval Restricted"}
-                            tone="success"
-                            size="md"
-                            disabled={senior.status !== 'Active'}
-                            onClick={(e) => { e.stopPropagation(); handleGenerateID(senior); }}
-                          >
-                            <IdCard size={16} strokeWidth={2.5} />
-                          </TableActionButton>
-                        )}
-                        
-                        {isAdmin && (
-                          <>
-                             {senior.status !== 'Deceased' && (
-                               <TableActionButton
-                                 title="Mark as Deceased"
-                                 tone="warning"
-                                 size="md"
-                                 onClick={(e) => { e.stopPropagation(); setConfirmState({ isOpen: true, type: 'Decease', senior }); }}
-                               >
-                                 <UserX size={16} strokeWidth={2.5} />
-                               </TableActionButton>
-                             )}
-                             <TableActionButton
-                               title="Delete Member"
-                               tone="danger"
-                               size="md"
-                               onClick={(e) => { e.stopPropagation(); setConfirmState({ isOpen: true, type: 'Delete', senior }); }}
-                             >
-                               <Trash2 size={16} strokeWidth={2.5} />
-                             </TableActionButton>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                  );
-                }) : (
+                    senior={senior}
+                    canGenerateID={canGenerateID}
+                    isAdmin={isAdmin}
+                    onView={onRowView}
+                    onEdit={onRowEdit}
+                    onGenerateId={onRowGenerateId}
+                    onDecease={onRowDecease}
+                    onDelete={onRowDelete}
+                  />
+                )) : (
                   <EmptyTableRow
                     colSpan={6}
                     title="No Members Found"
@@ -1724,96 +1803,106 @@ const MemberRegistry: React.FC<RegistryProps> = ({
       </div>
 
       {/* ID Generation Modal */}
-      {idModalOpen && idGenerationSenior && createPortal(
-        <div className="id-print-overlay fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 modal-backdrop-in overflow-y-auto">
-          <div className="id-print-sheet hidden print:flex flex-col items-center justify-start gap-0 p-0 bg-white w-full">
-            <style>{`
-              @media print {
-                ${ID_PRINT_PAGE_CSS}
-                body > * {
-                  display: none !important;
+      <ModalShell
+        open={Boolean(idModalOpen && idGenerationSenior)}
+        onClose={isPhotoProcessing ? undefined : closeIdModal}
+        closeOnEscape={!isPhotoProcessing}
+        ariaLabel="Generate Member ID"
+        backdropClassName="id-print-overlay fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 overflow-y-auto"
+        panelClassName="id-generation-modal bg-white rounded-[2rem] w-full max-w-6xl shadow-2xl shadow-slate-950/20 overflow-hidden flex flex-col max-h-[92vh] print:hidden"
+        beforePanel={
+          idGenerationSenior ? (
+            <div className="id-print-sheet hidden print:flex flex-col items-center justify-start gap-0 p-0 bg-white w-full">
+              <style>{`
+                @media print {
+                  ${ID_PRINT_PAGE_CSS}
+                  body > * {
+                    display: none !important;
+                  }
+                  body > #modal-root {
+                    display: block !important;
+                  }
+                  body > .id-print-overlay {
+                    display: block !important;
+                  }
+                  #modal-root > * {
+                    display: none !important;
+                  }
+                  #modal-root > .id-print-overlay {
+                    display: block !important;
+                  }
+                  .id-print-overlay {
+                    position: static !important;
+                    inset: auto !important;
+                    z-index: auto !important;
+                    width: auto !important;
+                    height: auto !important;
+                    min-height: 0 !important;
+                    max-height: none !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    overflow: visible !important;
+                    background: #fff !important;
+                    backdrop-filter: none !important;
+                    -webkit-backdrop-filter: none !important;
+                    animation: none !important;
+                    opacity: 1 !important;
+                  }
+                  .id-generation-modal {
+                    display: none !important;
+                  }
+                  .id-print-sheet {
+                    display: block !important;
+                    width: auto !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #fff !important;
+                  }
+                  ${ID_CARD_PRINT_CSS}
                 }
-                body > #modal-root {
-                  display: block !important;
-                }
-                body > .id-print-overlay {
-                  display: block !important;
-                }
-                #modal-root > * {
-                  display: none !important;
-                }
-                #modal-root > .id-print-overlay {
-                  display: block !important;
-                }
-                .id-print-overlay {
-                  position: static !important;
-                  inset: auto !important;
-                  z-index: auto !important;
-                  width: auto !important;
-                  height: auto !important;
-                  min-height: 0 !important;
-                  max-height: none !important;
-                  margin: 0 !important;
-                  padding: 0 !important;
-                  overflow: visible !important;
-                  background: #fff !important;
-                  backdrop-filter: none !important;
-                  -webkit-backdrop-filter: none !important;
-                  animation: none !important;
-                  opacity: 1 !important;
-                }
-                .id-generation-modal {
-                  display: none !important;
-                }
-                .id-print-sheet {
-                  display: block !important;
-                  width: auto !important;
-                  margin: 0 !important;
-                  padding: 0 !important;
-                  background: #fff !important;
-                }
-                ${ID_CARD_PRINT_CSS}
-              }
-            `}</style>
-            
-            <IdPrintPair
-              front={
-                <>
-                  {/* Background Image Tag for better print reliability */}
-                  <img src="img/FRONT.jpg" className="absolute inset-0 w-full h-full object-cover z-0" alt="" />
+              `}</style>
 
-                  <div className="absolute inset-0 z-10">
-                    <div className="absolute [left:12px] [top:139px] [width:125px] [height:127px] overflow-hidden flex items-center justify-center">
-                      {idPhoto && <ProfilePhoto src={idPhoto} name={formatIdDisplayName(idGenerationSenior)} />}
+              <IdPrintPair
+                front={
+                  <>
+                    {/* Background Image Tag for better print reliability */}
+                    <img src="img/FRONT.jpg" className="absolute inset-0 w-full h-full object-cover z-0" alt="" />
+
+                    <div className="absolute inset-0 z-10">
+                      <div className="absolute [left:12px] [top:139px] [width:125px] [height:127px] overflow-hidden flex items-center justify-center">
+                        {idPhoto && <ProfilePhoto src={idPhoto} name={formatIdDisplayName(idGenerationSenior)} />}
+                      </div>
+
+                      <div className="absolute inset-0 z-20">
+                        <StaticLabel text={formatIdDisplayName(idGenerationSenior)} config={textConfig.name} className="font-black text-slate-900 uppercase" />
+                        <StaticLabel text={`Brgy. ${idGenerationSenior.barangay}`} config={textConfig.barangay} className="font-black text-slate-900 uppercase" />
+                        <StaticLabel text="Pagsanjan, Laguna" config={textConfig.city} className="font-black text-slate-900 uppercase" />
+                        <StaticLabel text={String(idGenerationSenior.age)} config={textConfig.age} className="font-black text-slate-900" />
+                        <StaticLabel
+                          text={idGenerationSenior.dateOfBirth
+                            ? new Date(idGenerationSenior.dateOfBirth).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
+                            : 'N/A'}
+                          config={textConfig.dob}
+                          className="font-black text-slate-900"
+                        />
+                        <StaticLabel
+                          text={(idGenerationSenior as any).sex || idGenerationSenior.gender}
+                          config={textConfig.gender}
+                          className="font-black text-slate-900 uppercase"
+                        />
+                        <StaticLabel text={new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' })} config={textConfig.dateIssued} className="font-black text-slate-900" />
+                        <StaticLabel text={idGenerationSenior.id} config={textConfig.id} className="font-black text-rose-600 tracking-tighter" />
+                      </div>
                     </div>
-
-                    <div className="absolute inset-0 z-20">
-                      <StaticLabel text={formatIdDisplayName(idGenerationSenior)} config={textConfig.name} className="font-black text-slate-900 uppercase" />
-                      <StaticLabel text={`Brgy. ${idGenerationSenior.barangay}`} config={textConfig.barangay} className="font-black text-slate-900 uppercase" />
-                      <StaticLabel text="Pagsanjan, Laguna" config={textConfig.city} className="font-black text-slate-900 uppercase" />
-                      <StaticLabel text={String(idGenerationSenior.age)} config={textConfig.age} className="font-black text-slate-900" />
-                      <StaticLabel
-                        text={idGenerationSenior.dateOfBirth
-                          ? new Date(idGenerationSenior.dateOfBirth).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
-                          : 'N/A'}
-                        config={textConfig.dob}
-                        className="font-black text-slate-900"
-                      />
-                      <StaticLabel
-                        text={(idGenerationSenior as any).sex || idGenerationSenior.gender}
-                        config={textConfig.gender}
-                        className="font-black text-slate-900 uppercase"
-                      />
-                      <StaticLabel text={new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' })} config={textConfig.dateIssued} className="font-black text-slate-900" />
-                      <StaticLabel text={idGenerationSenior.id} config={textConfig.id} className="font-black text-rose-600 tracking-tighter" />
-                    </div>
-                  </div>
-                </>
-              }
-            />
-          </div>
-
-           <div className="id-generation-modal bg-white rounded-[2rem] w-full max-w-6xl shadow-2xl shadow-slate-950/20 overflow-hidden modal-panel-in flex flex-col max-h-[92vh] print:hidden">
+                  </>
+                }
+              />
+            </div>
+          ) : null
+        }
+      >
+        {idGenerationSenior && (
+          <>
              <div className="p-5 md:px-7 md:py-5 border-b border-slate-100 flex items-center justify-between bg-white z-10">
                <div className="flex items-center gap-3">
                  <div className="p-2 bg-systemBlue text-white rounded-xl">
@@ -1824,27 +1913,29 @@ const MemberRegistry: React.FC<RegistryProps> = ({
                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Preview and Issue OSCA ID</p>
                  </div>
                </div>
-               <button onClick={closeIdModal} disabled={isPhotoProcessing} className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"><X size={24} /></button>
+               <button type="button" aria-label="Close ID generator" onClick={closeIdModal} disabled={isPhotoProcessing} className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"><X size={24} /></button>
              </div>
 
              <div className="id-modal-content flex flex-col lg:flex-row flex-1 overflow-hidden relative">
-                {isPhotoProcessing && (
-                  <div className="fixed inset-0 z-[120] bg-slate-900/55 flex items-center justify-center p-6 modal-backdrop-in">
-                    <div className="w-full max-w-sm bg-[#FFFBF1] rounded-3xl shadow-2xl border border-white/60 px-6 py-7 text-center modal-panel-in">
-                      <div className="mx-auto mb-4 w-16 h-16 rounded-2xl bg-white/70 border border-slate-200/80 flex items-center justify-center shadow-sm">
-                        <img src="img/pjn_logo.png" alt="Pagsanjan Logo" className="w-10 h-10 object-contain" />
-                      </div>
-
-                      <div className="inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 mb-3">
-                        <Loader2 size={14} className="animate-spin text-blue-900" />
-                        <span className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-900">Processing</span>
-                      </div>
-
-                      <p className="text-lg font-black tracking-tight text-slate-900">Processing photo...</p>
-                      <p className="text-sm font-medium text-slate-600 mt-1">Applying background cleanup and finalizing ID image.</p>
-                    </div>
+                <ModalShell
+                  open={isPhotoProcessing}
+                  closeOnEscape={false}
+                  ariaLabel="Processing photo"
+                  backdropClassName="fixed inset-0 z-[120] bg-slate-900/55 flex items-center justify-center p-6"
+                  panelClassName="w-full max-w-sm bg-[#FFFBF1] rounded-3xl shadow-2xl border border-white/60 px-6 py-7 text-center"
+                >
+                  <div className="mx-auto mb-4 w-16 h-16 rounded-2xl bg-white/70 border border-slate-200/80 flex items-center justify-center shadow-sm">
+                    <img src="img/pjn_logo.png" alt="Pagsanjan Logo" width={40} height={40} decoding="async" className="w-10 h-10 object-contain" />
                   </div>
-                )}
+
+                  <div className="inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 mb-3">
+                    <Loader2 size={14} className="animate-spin text-blue-900" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-900">Processing</span>
+                  </div>
+
+                  <p className="text-lg font-black tracking-tight text-slate-900">Processing photo...</p>
+                  <p className="text-sm font-medium text-slate-600 mt-1">Applying background cleanup and finalizing ID image.</p>
+                </ModalShell>
                 {/* Left Panel: Photo Capture */}
                 <div className={`id-modal-photo-panel w-full lg:w-1/3 p-6 md:p-7 overflow-y-auto ${mobileStep === 'photo' ? 'block' : 'hidden lg:block'}`}>
                    <h4 className="text-sm font-black uppercase tracking-widest text-slate-500 mb-4">Member Photo</h4>
@@ -2156,15 +2247,22 @@ const MemberRegistry: React.FC<RegistryProps> = ({
                    </div>
                 </div>
              </div>
-          </div>
-        </div>,
-        document.getElementById('modal-root') || document.body
-      )}
+          </>
+        )}
+      </ModalShell>
 
       {/* Senior Profile Modal (Edit) */}
-      {selectedSenior && createPortal(
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/55 modal-backdrop-in overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden modal-panel-in flex flex-col my-auto max-h-full border border-slate-200">
+      <ModalShell
+        open={Boolean(selectedSenior)}
+        onClose={isProcessing ? undefined : () => setSelectedSenior(null)}
+        closeOnEscape={!isProcessing}
+        closeOnBackdrop={!isProcessing}
+        ariaLabel="Edit Member Profile"
+        backdropClassName="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/55 overflow-y-auto"
+        panelClassName="bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col my-auto max-h-full border border-slate-200"
+      >
+        {selectedSenior && (
+          <>
             <div className="p-6 md:px-8 md:py-6 border-b border-slate-100 flex items-center justify-between bg-white z-10">
               <div className="flex items-center gap-4">
                 <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-100/50">
@@ -2175,7 +2273,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{getMemberOscaId(selectedSenior)}</p>
                 </div>
               </div>
-              <button onClick={() => setSelectedSenior(null)} className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors outline-none focus:ring-2 focus:ring-slate-200"><X size={20} /></button>
+              <button type="button" aria-label="Close edit profile dialog" onClick={() => setSelectedSenior(null)} className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors"><X size={20} /></button>
             </div>
             <div className="overflow-y-auto p-6 md:p-8">
               <div className="flex flex-col md:flex-row gap-8 mb-10 items-start">
@@ -2332,15 +2430,19 @@ const MemberRegistry: React.FC<RegistryProps> = ({
                 {isProcessing ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
-          </div>
-        </div>,
-        document.getElementById('modal-root') || document.body
-      )}
+          </>
+        )}
+      </ModalShell>
 
       {/* View Information & Documents Modal */}
-      {viewModalOpen && createPortal(
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 md:p-6 bg-slate-900/55 modal-backdrop-in">
-          <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col modal-panel-in border border-slate-200">
+      <ModalShell
+        open={viewModalOpen}
+        onClose={closeViewModal}
+        closeOnBackdrop
+        ariaLabel="Member Details"
+        backdropClassName="fixed inset-0 z-[60] flex items-center justify-center p-4 md:p-6 bg-slate-900/55"
+        panelClassName="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col border border-slate-200"
+      >
             <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white z-10">
               <div className="flex items-center gap-4">
                 <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-100/50">
@@ -2352,8 +2454,10 @@ const MemberRegistry: React.FC<RegistryProps> = ({
                 </div>
               </div>
               <button 
+                type="button"
+                aria-label="Close member details"
                 onClick={closeViewModal}
-                className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors outline-none focus:ring-2 focus:ring-slate-200"
+                className="p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 rounded-full transition-colors"
               >
                 <X size={20} />
               </button>
@@ -2361,12 +2465,26 @@ const MemberRegistry: React.FC<RegistryProps> = ({
 
             <div className="flex-1 overflow-y-auto p-6 md:p-8">
               {fetchingDetails ? (
-                <div className="h-64 flex flex-col items-center justify-center gap-4 text-slate-400">
-                  <Loader2 className="animate-spin" size={40} />
-                  <p className="font-bold animate-pulse text-sm">Fetching member data...</p>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 skeleton-pulse" aria-busy="true" aria-label="Loading member details">
+                  <div className="lg:col-span-1 space-y-6">
+                    <Skeleton.Rect className="aspect-square w-full rounded-2xl" />
+                    <div className="space-y-2.5">
+                      <Skeleton.Text className="h-6 w-3/4" />
+                      <Skeleton.Text className="h-4 w-1/2" />
+                      <Skeleton.Badge className="h-6 w-24" />
+                    </div>
+                  </div>
+                  <div className="lg:col-span-2 space-y-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {[0, 1, 2, 3, 4, 5].map((i) => (
+                        <Skeleton.Rect key={i} className="h-16 w-full rounded-xl" />
+                      ))}
+                    </div>
+                    <Skeleton.Rect className="h-28 w-full rounded-2xl" />
+                  </div>
                 </div>
               ) : selectedSeniorForView ? (
-                <div className="space-y-12">
+                <div className="space-y-12 motion-fade-in">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                     <div className="lg:col-span-1 space-y-6">
                       <div className="aspect-square rounded-2xl bg-slate-50 border border-slate-200 shadow-sm overflow-hidden relative">
@@ -2531,16 +2649,14 @@ const MemberRegistry: React.FC<RegistryProps> = ({
 
             <div className="p-6 border-t border-slate-100 bg-white flex justify-end">
               <button 
+                type="button"
                 onClick={closeViewModal}
-                className="py-2.5 px-6 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-200"
+                className="py-2.5 px-6 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 transition-colors duration-150"
               >
                 Close View
               </button>
             </div>
-          </div>
-        </div>,
-        document.getElementById('modal-root') || document.body
-      )}
+      </ModalShell>
 
       {/* Confirm Action Modal */}
       <ConfirmModal

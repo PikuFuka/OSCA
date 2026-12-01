@@ -10,14 +10,15 @@ const hasUtility = (className: string, prefix: string) =>
     .some((token) => token.replace(/^!/, '').startsWith(prefix));
 
 /**
- * Base skeleton element with a quiet, GPU-accelerated wave animation.
- * Decorative only — loading state is announced by the surrounding wrapper.
+ * Base skeleton placeholder bone.
+ * Shimmer pulse is applied once on the enclosing skeleton container (1 GPU
+ * layer instead of hundreds of per-bone animations).
  */
 export const SkeletonPrimitive = ({ className = '', ...props }: SkeletonProps) => {
   return (
     <div
       aria-hidden="true"
-      className={`relative overflow-hidden bg-[#E4E6EB] skeleton-wave select-none pointer-events-none ${className}`}
+      className={`bg-[#E4E6EB] select-none pointer-events-none ${className}`}
       {...props}
     />
   );

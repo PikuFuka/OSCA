@@ -1,13 +1,13 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import TransitionWrapper from './TransitionWrapper';
-import { createPortal } from 'react-dom';
 import { 
   CheckCircle, XCircle, Search, Clock, FileText, User, Eye, MapPin, 
   Calendar, CreditCard, X, Paperclip, Download, Loader2, UserPlus, 
   IdCard, ChevronLeft, ChevronRight, Filter, ArrowUpRight, 
   ShieldCheck, AlertTriangle, Inbox
 } from 'lucide-react';
+import { ModalShell } from '../motion';
 import {
   TableHeadCell,
   TableAvatar,
@@ -138,12 +138,17 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
   // OSCA ID input for approval
   const [approvalOscaId, setApprovalOscaId] = useState('');
 
-  // Filter requests based on search term
-  const filteredRequests = requests.filter(req => 
-    req.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    req.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    req.type.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Filter requests based on search term (memoized to avoid re-running on modal/hover renders)
+  const filteredRequests = useMemo(() => {
+    const q = searchTerm.toLowerCase();
+    if (!q) return requests;
+    return requests.filter(
+      (req) =>
+        req.name.toLowerCase().includes(q) ||
+        req.id.toLowerCase().includes(q) ||
+        req.type.toLowerCase().includes(q)
+    );
+  }, [requests, searchTerm]);
 
   const confirmRequest = confirmState.id
     ? requests.find(req => req.id === confirmState.id)
@@ -159,24 +164,42 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
   const handleAction = async () => {
     const { id, type } = confirmState;
     if (id && type) {
+      const prevRequests = requests;
+      const prevPagination = pagination;
+      const prevSelected = selectedRequest;
+      const prevPage = currentPage;
+      const customOscaId = approvalOscaId || undefined;
+
+      // Optimistic UI: advance the queue immediately, roll back on failure.
+      setConfirmState({ isOpen: false, type: null, id: null });
+      setApprovalOscaId('');
+      setSelectedRequest(null);
+      setRequests((prev) => prev.filter((req) => req.id !== id));
+      setPagination((prev) => ({
+        ...prev,
+        total: Math.max(0, prev.total - 1),
+        to: Math.max(0, prev.to - 1),
+      }));
+
       setIsProcessing(true);
       try {
         if (type === 'Approve') {
-          await requestsAPI.approve(parseInt(id), approvalOscaId || undefined);
+          await requestsAPI.approve(parseInt(id), customOscaId);
         } else {
           await requestsAPI.reject(parseInt(id));
         }
-        const nextPage = requests.length === 1 && currentPage > 1 ? currentPage - 1 : currentPage;
+        const nextPage = prevRequests.length === 1 && prevPage > 1 ? prevPage - 1 : prevPage;
         setCurrentPage(nextPage);
         await fetchRequests(nextPage);
-        setSelectedRequest(null);
         notify(`Request ${type === 'Approve' ? 'approved' : 'rejected'} successfully.`, type === 'Approve' ? 'success' : 'info');
       } catch (error) {
+        setRequests(prevRequests);
+        setPagination(prevPagination);
+        setSelectedRequest(prevSelected);
+        setCurrentPage(prevPage);
         notify(`Failed to ${type?.toLowerCase()} request.`, 'error');
       } finally {
         setIsProcessing(false);
-        setApprovalOscaId('');
-        setConfirmState({ isOpen: false, type: null, id: null });
       }
     }
   };
@@ -387,7 +410,7 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
             </table>
           ) : (
             /* Empty State */
-            <div className="flex flex-col items-center justify-center py-24 px-8">
+            <div className="flex flex-col items-center justify-center py-24 px-8 motion-state-in">
               <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mb-5">
                 <Inbox size={28} className="text-slate-300" />
               </div>
@@ -447,10 +470,16 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
       </div>
 
       {/* Detail Modal */}
-      {selectedRequest && createPortal(
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 modal-backdrop-in">
-          <div className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl shadow-slate-900/10 overflow-hidden modal-panel-in max-h-[90vh] flex flex-col">
-            
+      <ModalShell
+        open={Boolean(selectedRequest)}
+        onClose={() => setSelectedRequest(null)}
+        closeOnBackdrop
+        ariaLabel="Application Review"
+        backdropClassName="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50"
+        panelClassName="bg-white rounded-3xl w-full max-w-2xl shadow-2xl shadow-slate-900/10 overflow-hidden max-h-[90vh] flex flex-col"
+      >
+        {selectedRequest && (
+          <>
             {/* Modal Header */}
             <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50/80 to-white">
               <div className="flex items-center gap-3">
@@ -465,6 +494,8 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
                 </div>
               </div>
               <button 
+                type="button"
+                aria-label="Close application review"
                 onClick={() => setSelectedRequest(null)}
                 className="w-8 h-8 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition-colors"
               >
@@ -555,10 +586,12 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
                           <p className="text-[12px] font-semibold text-slate-700 truncate">{doc.name}</p>
                           <p className="text-[10px] font-medium text-slate-400 truncate">{doc.filename}</p>
                         </div>
-                        <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                           <button 
+                            type="button"
                             className="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-blue-600 transition-colors flex items-center justify-center" 
                             title="View"
+                            aria-label={`View ${doc.name}`}
                             onClick={async (e) => { 
                               e.stopPropagation(); 
                               if (selectedRequest.senior_id && doc.id) {
@@ -576,8 +609,10 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
                             <Eye size={14} />
                           </button>
                           <button 
+                            type="button"
                             className="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-emerald-600 transition-colors flex items-center justify-center" 
                             title="Download"
+                            aria-label={`Download ${doc.name}`}
                             onClick={async (e) => { 
                               e.stopPropagation(); 
                               if (selectedRequest.senior_id && doc.id) {
@@ -610,28 +645,30 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
             {/* Modal Footer */}
             <div className="p-4 sm:p-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5 bg-slate-50/30">
               <button 
+                type="button"
                 onClick={() => setSelectedRequest(null)}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-semibold text-slate-500 hover:bg-slate-100 transition-colors text-center order-3 sm:order-1 text-[13px]"
               >
                 Close
               </button>
               <button 
+                type="button"
                 onClick={() => triggerConfirm(selectedRequest.id, 'Reject')}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 font-semibold hover:bg-rose-100 transition-colors flex items-center justify-center gap-2 order-2 text-[13px]"
               >
                 <XCircle size={16} /> Reject
               </button>
               <button 
+                type="button"
                 onClick={() => triggerConfirm(selectedRequest.id, 'Approve')}
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-500 text-white font-semibold hover:bg-emerald-600 transition-colors shadow-md shadow-emerald-500/15 flex items-center justify-center gap-2 order-1 sm:order-3 text-[13px]"
               >
                 <CheckCircle size={16} /> Approve
               </button>
             </div>
-          </div>
-        </div>,
-        document.getElementById('modal-root') || document.body
-      )}
+          </>
+        )}
+      </ModalShell>
 
       {/* Confirmation Modal Integration */}
       <ConfirmModal

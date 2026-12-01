@@ -59,9 +59,10 @@ export const ProfilePhoto = ({ src, name = '', alt, className = 'w-full h-full o
       src={url}
       alt={alt ?? name}
       loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
       onLoad={() => setLoaded(true)}
       onError={() => setFailed(true)}
-      className={`${className} transition-opacity duration-300 ease-out print:opacity-100 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+      className={`${className} transition-opacity duration-slow ease-out print:opacity-100 ${loaded ? 'opacity-100' : 'opacity-0'}`}
     />
   );
 };

@@ -11,6 +11,7 @@ import Skeleton from './Skeleton';
 import { UserReviewSkeleton } from './skeletons';
 import TransitionWrapper from './TransitionWrapper';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
+import { Collapse } from '../motion';
 
 interface UserReviewProps {
   currentUser: CurrentUser;
@@ -257,16 +258,17 @@ const UserReview: React.FC<UserReviewProps> = ({ currentUser }) => {
 
       <div className="flex justify-center mb-8">
         <button 
+           type="button"
+           aria-expanded={showDetails}
            onClick={() => setShowDetails(!showDetails)}
-            className="bg-systemBlue text-white hover:bg-blue-800 transition-[transform,background-color,box-shadow] duration-200 outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 px-8 py-4 rounded-2xl font-bold flex items-center gap-3 shadow-xl hover:scale-105 active:scale-95 border-2 border-systemBlue"
+           className="bg-systemBlue text-white hover:bg-blue-800 transition-colors duration-200 px-8 py-4 rounded-2xl font-bold flex items-center gap-3 shadow-xl border-2 border-systemBlue"
         >
            {showDetails ? <EyeOff size={20} /> : <Eye size={20} />}
            {showDetails ? 'Hide Personal Record' : 'View Personal Record'}
         </button>
       </div>
 
-      {showDetails && (
-        <div className="flex flex-col gap-6 animate-in slide-in-from-bottom-4 fade-in duration-300">
+      <Collapse open={showDetails} className="flex flex-col gap-6">
           {/* Profile Header */}
           <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm flex flex-col md:flex-row items-center gap-8">
             <div className="w-32 h-32 rounded-[2rem] bg-slate-100 text-slate-400 flex items-center justify-center text-4xl font-black shrink-0 border-4 border-white shadow-lg shadow-slate-200 overflow-hidden">
@@ -356,7 +358,7 @@ const UserReview: React.FC<UserReviewProps> = ({ currentUser }) => {
                           <p className="text-sm font-bold text-slate-700 truncate">{docLabel}</p>
                           <p className="text-[10px] font-bold text-slate-400 truncate">{doc.fileName}</p>
                         </div>
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-auto">
+                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ml-auto">
                           <button
                             title="View"
                             className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-blue-600 transition-colors"
@@ -405,8 +407,7 @@ const UserReview: React.FC<UserReviewProps> = ({ currentUser }) => {
               If any information above is incorrect or outdated, please go to the "Update Info" section in the sidebar to submit a change request.
             </p>
           </div>
-        </div>
-      )}
+      </Collapse>
       </div>
       )}
     </TransitionWrapper>

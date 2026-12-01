@@ -110,14 +110,17 @@ const HistoryLogView: React.FC<HistoryLogViewProps> = ({ notify }) => {
   }, [searchTerm, fetchLogs]);
 
   const handleClearLogs = async () => {
+    const prevLogs = logs;
     setConfirmClear(false);
+    setLogs([]);
     setClearing(true);
     try {
       await activityLogsAPI.clear();
-      setLogs([]);
       notify('All activity logs have been cleared.', 'success');
     } catch (error: any) {
-      console.error(error); notify('Failed to clear logs.', 'error');
+      console.error(error);
+      setLogs(prevLogs);
+      notify('Failed to clear logs.', 'error');
     } finally {
       setClearing(false);
     }
@@ -167,13 +170,13 @@ const HistoryLogView: React.FC<HistoryLogViewProps> = ({ notify }) => {
         <TransitionWrapper isLoading={loading} animateContent={false} subtleRise skeleton={<HistoryLogSkeleton />}>
         <div className="divide-y divide-slate-100">
           {fetchError ? (
-            <div className="p-12 text-center text-rose-500">
+            <div className="p-12 text-center text-rose-500 motion-state-in">
               <AlertCircle size={32} className="mx-auto mb-3" />
               <p className="font-bold">Unable to load activity logs.</p>
               <p className="text-xs mt-1">Database data could not be retrieved.</p>
             </div>
             ) : logs.length === 0 ? (
-            <div className="p-12 text-center text-slate-400">
+            <div className="p-12 text-center text-slate-400 motion-state-in">
               <Clock size={32} className="mx-auto mb-3 text-slate-200" />
               <p className="font-bold">No activity logs found.</p>
               {searchTerm && <p className="text-xs mt-1">Try a different search term.</p>}

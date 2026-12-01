@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { User, Lock, UserPlus, Eye, EyeOff, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { DURATION } from '../motion/tokens';
 
 interface LoginViewProps {
   onRegister: () => void;
@@ -34,7 +35,7 @@ const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
       setShake(false);
       window.requestAnimationFrame(() => setShake(true));
       if (shakeTimer.current) window.clearTimeout(shakeTimer.current);
-      shakeTimer.current = window.setTimeout(() => setShake(false), 480);
+      shakeTimer.current = window.setTimeout(() => setShake(false), DURATION.emphasis);
     } finally {
       setLoading(false);
     }
@@ -43,9 +44,9 @@ const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
   return (
     <div className="login-shell min-h-screen bg-[#F6F8FB] flex flex-col overflow-hidden selection:bg-orange-100">
       {/* Mobile top bar - minimal */}
-      <div className="login-rise flex md:hidden items-center gap-3 px-5 h-[56px] bg-white border-b border-slate-200 shrink-0" style={{ animationDelay: '40ms' }}>
-        <img src="img/pjn_logo.png" alt="Pagsanjan" className="login-seal h-7 w-7 object-contain" style={{ animationDelay: '120ms' }} />
-        <img src="img/osca_logo.png" alt="OSCA" className="login-seal h-7 w-7 object-contain" style={{ animationDelay: '160ms' }} />
+      <div className="login-rise flex md:hidden items-center gap-3 px-5 h-[56px] bg-white border-b border-slate-200 shrink-0" style={{ animationDelay: '30ms' }}>
+        <img src="img/pjn_logo.png" alt="Pagsanjan" width={28} height={28} decoding="async" className="login-seal h-7 w-7 object-contain" style={{ animationDelay: '60ms' }} />
+        <img src="img/osca_logo.png" alt="OSCA" width={28} height={28} decoding="async" className="login-seal h-7 w-7 object-contain" style={{ animationDelay: '90ms' }} />
         <span className="text-[11px] font-extrabold tracking-[0.14em] text-slate-700 uppercase">OSCA Pagsanjan</span>
       </div>
 
@@ -62,19 +63,14 @@ const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
           <div className="absolute inset-0 bg-gradient-to-br from-black/10 via-transparent to-amber-900/15" />
           <div className="absolute inset-0 ring-1 ring-white/10 ring-inset" />
 
-          {/* single light pass across the photo on open */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-            <div className="login-photo-sweep absolute -inset-y-24 left-0 w-[38%] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-          </div>
-
           <div className="relative z-10 flex h-full w-full flex-col justify-end p-8 lg:p-10 xl:p-12">
             {/* Bottom branding */}
             <div className="login-rise max-w-[520px]" style={{ animationDelay: '220ms' }}>
               <div className="flex items-start gap-4">
                 <div className="relative hidden lg:flex items-center gap-3 shrink-0 pt-1">
-                  <span className="login-logo-glow pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(232,119,34,0.28)_0%,transparent_70%)]" aria-hidden />
-                  <img src="img/pjn_logo.png" alt="Pagsanjan Seal" className="login-seal relative h-11 w-11 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]" style={{ animationDelay: '300ms' }} />
-                  <img src="img/osca_logo.png" alt="OSCA Logo" className="login-seal relative h-11 w-11 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]" style={{ animationDelay: '360ms' }} />
+                  <span className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(232,119,34,0.28)_0%,transparent_70%)]" aria-hidden />
+                  <img src="img/pjn_logo.png" alt="Pagsanjan Seal" width={44} height={44} decoding="async" className="login-seal relative h-11 w-11 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]" style={{ animationDelay: '150ms' }} />
+                  <img src="img/osca_logo.png" alt="OSCA Logo" width={44} height={44} decoding="async" className="login-seal relative h-11 w-11 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]" style={{ animationDelay: '180ms' }} />
                 </div>
                 <div className="relative pl-4">
                   <span className="login-rule absolute left-0 top-0 h-full w-[3px] origin-top bg-[#E87722]" aria-hidden />
@@ -90,18 +86,17 @@ const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
 
         {/* RIGHT — form */}
         <div className="flex flex-1 min-w-0 items-center justify-center bg-[#F6F8FB] relative px-4 py-8 sm:px-6 sm:py-10 md:px-8 lg:px-12">
-          {/* refined palette: warm peach + cool slate, softer than before */}
-          <div className="login-rise pointer-events-none absolute inset-0 overflow-hidden" aria-hidden style={{ animationDelay: '120ms' }}>
-            <div className="login-drift-a absolute -top-24 -right-24 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgba(255,241,230,0.95)_0%,transparent_70%)] opacity-90" />
-            <div className="login-drift-b absolute -bottom-32 -left-16 h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(234,240,248,0.85)_0%,transparent_70%)] opacity-70" />
+          {/* refined palette: warm peach + cool slate, static so GPU fill-rate stays free for the card entrance */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+            <div className="absolute -top-24 -right-24 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgba(255,241,230,0.95)_0%,transparent_70%)] opacity-90" />
+            <div className="absolute -bottom-32 -left-16 h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(234,240,248,0.85)_0%,transparent_70%)] opacity-70" />
           </div>
 
-          <div className="login-card relative w-full max-w-[420px]" style={{ animationDelay: '80ms' }}>
+          <div className="login-card relative w-full max-w-[420px]" style={{ animationDelay: '40ms' }}>
             <div className={`relative bg-white rounded-[24px] border border-slate-200/70 shadow-[0_24px_64px_-24px_rgba(15,23,42,0.14),0_10px_18px_-10px_rgba(15,23,42,0.06)] overflow-hidden ${shake ? 'login-shake' : ''}`}>
-              {/* refined hairline: warm amber to cool slate, with one light pass */}
+              {/* refined hairline: warm amber to cool slate */}
               <div className="relative h-[3px] w-full overflow-hidden bg-slate-100">
                 <div className="login-bar absolute inset-0 origin-left bg-gradient-to-r from-[#E87722] via-[#F59E0B] to-[#334155]" />
-                <div className="login-bar-sheen absolute inset-y-0 left-0 w-[45%] bg-gradient-to-r from-transparent via-white/90 to-transparent" aria-hidden />
               </div>
 
               <div className="px-6 sm:px-8 pt-7 sm:pt-8 pb-7 sm:pb-8">
@@ -225,59 +220,36 @@ const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
 
       <style>{`
         .login-shell {
-          animation: loginFade 260ms ease-out both;
+          animation: loginFade var(--motion-base) var(--ease-out) both;
         }
         .login-rise {
-          animation: loginRise 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+          animation: loginRise var(--motion-page) var(--ease-out) both;
         }
         .login-reveal {
-          animation: loginReveal 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+          animation: loginReveal var(--motion-slow) var(--ease-out) both;
         }
         .login-card {
-          animation: loginCardIn 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+          animation: loginCardIn var(--motion-page) var(--ease-out) both;
         }
 
         .login-photo {
-          animation:
-            loginPhotoIn 720ms cubic-bezier(0.22, 1, 0.36, 1) both,
-            loginKenBurns 2400ms cubic-bezier(0.22, 1, 0.36, 1) both;
-          backface-visibility: hidden;
-        }
-        .login-photo-sweep {
-          transform: translate3d(-170%, 0, 0) skewX(-14deg);
-          animation: loginPhotoSweep 1200ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+          animation: loginPhotoIn var(--motion-page) var(--ease-out) both;
         }
 
         .login-seal {
-          animation: loginSealPop 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
-        }
-        .login-logo-glow {
-          animation: loginGlow 1200ms ease-out 280ms both;
+          animation: loginSealPop var(--motion-slow) var(--ease-spring) both;
         }
         .login-rule {
-          animation: loginRule 720ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
-        }
-
-        .login-drift-a {
-          animation: loginDriftA 1400ms cubic-bezier(0.22, 1, 0.36, 1) both;
-          backface-visibility: hidden;
-        }
-        .login-drift-b {
-          animation: loginDriftB 1600ms cubic-bezier(0.22, 1, 0.36, 1) both;
-          backface-visibility: hidden;
+          animation: loginRule var(--motion-slow) var(--ease-out) var(--motion-fast) both;
         }
 
         .login-bar {
-          animation: loginBarDraw 800ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
-        }
-        .login-bar-sheen {
-          transform: translate3d(-160%, 0, 0);
-          animation: loginBarSheen 900ms cubic-bezier(0.4, 0, 0.2, 1) 520ms both;
+          animation: loginBarDraw var(--motion-emphasis) var(--ease-out) var(--motion-fast) both;
         }
 
         .login-underline {
           transform: scale3d(0, 1, 1);
-          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+          transition: transform var(--motion-base) var(--ease-out);
         }
         .group\\/field:focus-within .login-underline {
           transform: scale3d(1, 1, 1);
@@ -294,11 +266,11 @@ const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
         }
 
         .login-icon-pop {
-          animation: loginIconPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: loginIconPop var(--motion-base) var(--ease-spring) both;
         }
 
         .login-shake {
-          animation: loginShake 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+          animation: loginShake var(--motion-emphasis) var(--ease-out) both;
         }
 
         @keyframes loginFade {
@@ -321,41 +293,17 @@ const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
           from { opacity: 0.25; }
           to { opacity: 1; }
         }
-        @keyframes loginKenBurns {
-          from { transform: scale3d(1.08, 1.08, 1); }
-          to { transform: scale3d(1, 1, 1); }
-        }
-        @keyframes loginPhotoSweep {
-          from { transform: translate3d(-170%, 0, 0) skewX(-14deg); }
-          to { transform: translate3d(420%, 0, 0) skewX(-14deg); }
-        }
         @keyframes loginSealPop {
           from { opacity: 0; transform: translate3d(0, 6px, 0) scale3d(0.86, 0.86, 1); }
           to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
-        }
-        @keyframes loginGlow {
-          from { opacity: 0; transform: scale3d(0.85, 0.85, 1); }
-          to { opacity: 1; transform: scale3d(1, 1, 1); }
         }
         @keyframes loginRule {
           from { opacity: 0; transform: scale3d(1, 0.2, 1); }
           to { opacity: 1; transform: scale3d(1, 1, 1); }
         }
-        @keyframes loginDriftA {
-          from { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
-          to { transform: translate3d(-28px, 22px, 0) scale3d(1.06, 1.06, 1); }
-        }
-        @keyframes loginDriftB {
-          from { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
-          to { transform: translate3d(24px, -18px, 0) scale3d(1.05, 1.05, 1); }
-        }
         @keyframes loginBarDraw {
           from { transform: scale3d(0, 1, 1); }
           to { transform: scale3d(1, 1, 1); }
-        }
-        @keyframes loginBarSheen {
-          from { transform: translate3d(-160%, 0, 0); }
-          to { transform: translate3d(320%, 0, 0); }
         }
         @keyframes loginIconPop {
           from { opacity: 0; transform: scale3d(0.7, 0.7, 1) rotate(-8deg); }
@@ -375,22 +323,15 @@ const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
           .login-reveal,
           .login-card,
           .login-photo,
-          .login-photo-sweep,
           .login-seal,
-          .login-logo-glow,
           .login-rule,
-          .login-drift-a,
-          .login-drift-b,
           .login-bar,
-          .login-bar-sheen,
           .login-icon-pop,
           .login-shake {
             animation: none !important;
           }
           .login-underline,
-          .login-photo,
-          .login-drift-a,
-          .login-drift-b {
+          .login-photo {
             transition: none !important;
           }
         }
