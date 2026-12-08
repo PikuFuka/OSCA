@@ -22,6 +22,7 @@ export const SENIOR_ALLOWED_VIEWS: ViewType[] = [
 ];
 
 export const ADMIN_ONLY_VIEWS: ViewType[] = [
+  ViewType.BIRTHDAY_CALENDAR,
   ViewType.HISTORY,
   ViewType.BACKUP,
   ViewType.ARCHIVE,
@@ -33,6 +34,7 @@ const VIEW_TO_SLUG: Record<ViewType, string> = {
   [ViewType.ADD_MEMBER]: 'registration',
   [ViewType.MEMBER_REGISTRY]: 'registry',
   [ViewType.AVAILABLE_IDS]: 'available-ids',
+  [ViewType.BIRTHDAY_CALENDAR]: 'birthdays',
   [ViewType.BATCH_PRINT]: 'batch-print',
   [ViewType.FINAL_REPORT]: 'reports',
   [ViewType.ACCOUNT]: 'accounts',

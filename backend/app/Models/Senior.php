@@ -51,7 +51,8 @@ class Senior extends Authenticatable
         'id_config',
         'status',
         'password',
-        'force_password_change'
+        'force_password_change',
+        'theme_preference',
     ];
 
     protected $hidden = [
@@ -201,6 +202,11 @@ class Senior extends Authenticatable
     public function vacancyRecord()
     {
         return $this->hasOne(OscaIdVacancy::class);
+    }
+
+    public function birthdayGreetings()
+    {
+        return $this->hasMany(BirthdayGreeting::class);
     }
 
     // Helper to get full name

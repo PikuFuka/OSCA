@@ -1207,19 +1207,29 @@ class SeniorController extends Controller
     }
 
     /**
-     * Get seniors whose birthday is today + auto-correct their age.
+     * Get seniors whose birthday is today (Asia/Manila) + auto-correct their age.
+     * Handles Feb 29 birthdays on Feb 28 in non-leap years and restricts to active seniors.
      */
     public function birthdays()
     {
-        $today = Carbon::today();
+        $today = Carbon::now('Asia/Manila')->startOfDay();
         $month = $today->month;
         $day = $today->day;
+        $includeLeapDay = ($month === 2 && $day === 28 && !$today->isLeapYear());
 
         $seniors = Senior::whereMonth('date_of_birth', $month)
-            ->whereDay('date_of_birth', $day)
+            ->where(function ($q) use ($day, $includeLeapDay) {
+                $q->whereDay('date_of_birth', $day);
+                if ($includeLeapDay) {
+                    $q->orWhereDay('date_of_birth', 29);
+                }
+            })
             ->whereNotNull('date_of_birth')
             ->whereDate('date_of_birth', '>', Senior::PLACEHOLDER_DATE_OF_BIRTH)
-            ->where('status', '!=', 'Deceased')
+            ->whereIn('status', ['Active', 'active', 'approved', 'Approved'])
+            ->whereDoesntHave('vacancyRecord', function ($q) {
+                $q->where('reason', OscaIdVacancy::REASON_DECEASED);
+            })
             ->orderBy('last_name')
             ->get();
 
@@ -1230,7 +1240,7 @@ class SeniorController extends Controller
                 continue;
             }
 
-            $correctAge = $senior->date_of_birth->age;
+            $correctAge = max(0, (int) $today->year - (int) $senior->date_of_birth->year);
             if ((int) $senior->age !== $correctAge) {
                 $senior->timestamps = false;
                 $senior->update(['age' => $correctAge]);
@@ -1252,9 +1262,10 @@ class SeniorController extends Controller
             }
         }
 
-        $mapped = $seniors->map(function ($s) {
+        $mapped = $seniors->map(function ($s) use ($today, $includeLeapDay) {
             $photoUrl = $s->profile_photo_path ? '/api/storage/profiles/' . basename($s->profile_photo_path) : null;
-            $age = $s->resolvedAge();
+            $age = $s->date_of_birth ? max(0, (int) $today->year - (int) $s->date_of_birth->year) : $s->resolvedAge();
+            $isLeapDayBirthday = $s->date_of_birth && (int) $s->date_of_birth->month === 2 && (int) $s->date_of_birth->day === 29;
             return [
                 'id' => $s->id,
                 'oscaId' => $s->osca_id,
@@ -1265,13 +1276,16 @@ class SeniorController extends Controller
                 'name' => $s->full_name,
                 'fullName' => $s->full_name,
                 'age' => $age,
-                'isCentenarian' => $s->isCentenarian(),
+                'turningAge' => $age,
+                'isCentenarian' => ($age ?? 0) >= 100,
                 'sex' => $s->sex,
                 'gender' => $s->sex,
                 'barangay' => $s->barangay,
                 'idPhoto' => $photoUrl,
                 'profilePhotoPath' => $photoUrl,
-                'dateOfBirth' => $s->date_of_birth?->format('Y-m-d'),
+                'birthMonthDay' => $s->date_of_birth?->format('M j'),
+                'isLeapDayBirthday' => $isLeapDayBirthday,
+                'isLeapDayObservedOnFeb28' => $isLeapDayBirthday && $includeLeapDay,
             ];
         });
 

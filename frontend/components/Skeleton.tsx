@@ -18,7 +18,7 @@ export const SkeletonPrimitive = ({ className = '', ...props }: SkeletonProps) =
   return (
     <div
       aria-hidden="true"
-      className={`bg-[#E4E6EB] select-none pointer-events-none ${className}`}
+      className={`bg-slate-200 select-none pointer-events-none ${className}`}
       {...props}
     />
   );

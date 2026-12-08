@@ -23,7 +23,7 @@ interface TransitionWrapperProps {
 
 type TransitionPhase = 'loading' | 'preparing' | 'revealing' | 'ready';
 
-const REVEAL_DELAY_MS = 60;
+const REVEAL_DELAY_MS = 40;
 const REVEAL_SAFETY_BUFFER_MS = 50;
 
 /**
@@ -67,9 +67,10 @@ export const TransitionWrapper: React.FC<TransitionWrapperProps> = ({
 
   useLayoutEffect(() => {
     if (phase === 'preparing') {
-      // Wait two animation frames so frame 0 paints with the opaque skeleton
-      // intact while heavy children (charts, tables) complete initial layout
-      // before the GPU crossfade starts.
+      // Commit initial opacity: 0 / transform before scheduling the reveal so
+      // the browser never coalesces preparing -> revealing and skips the fade.
+      contentRef.current?.getBoundingClientRect();
+
       let raf2 = 0;
       const raf1 = window.requestAnimationFrame(() => {
         raf2 = window.requestAnimationFrame(() => {

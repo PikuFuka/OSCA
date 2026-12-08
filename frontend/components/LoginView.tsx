@@ -1,338 +1,552 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { User, Lock, UserPlus, Eye, EyeOff, LogIn } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  User,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { DURATION } from '../motion/tokens';
+import { ImageCarousel } from '../shared/components/ImageCarousel';
+import { LOGIN_CAROUSEL_SLIDES } from '../features/auth/loginCarouselSlides';
+import ThemeToggle from './ThemeToggle';
 
 interface LoginViewProps {
   onRegister: () => void;
   notify: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
+const SHAKE_DURATION_MS = 560;
+
+const resolveLoginErrorMessage = (error: any): string => {
+  const status = error?.status ?? error?.response?.status;
+  const rawMessage = String(error?.response?.data?.message || error?.message || '');
+
+  if (status === 423 || status === 429 || /locked|too many/i.test(rawMessage)) {
+    return 'Account temporarily locked. Too many unsuccessful sign-in attempts. Please wait a few minutes or contact the OSCA Pagsanjan administrator.';
+  }
+
+  return 'Invalid credentials. Please check your username or OSCA ID and password, then try again.';
+};
+
 const LoginView: React.FC<LoginViewProps> = ({ onRegister, notify }) => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [credentialError, setCredentialError] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string }>({});
   const [shake, setShake] = useState(false);
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 1023px)').matches
+      : false
+  );
   const shakeTimer = useRef<number | null>(null);
+  const shakeRaf1 = useRef<number | null>(null);
+  const shakeRaf2 = useRef<number | null>(null);
+  const identifierRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+  const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
   const { login } = useAuth();
 
   useEffect(() => {
-    return () => {
-      if (shakeTimer.current) window.clearTimeout(shakeTimer.current);
-    };
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
+
+  const clearShakeTimers = () => {
+    if (shakeTimer.current !== null) {
+      window.clearTimeout(shakeTimer.current);
+      shakeTimer.current = null;
+    }
+    if (shakeRaf1.current !== null) {
+      window.cancelAnimationFrame(shakeRaf1.current);
+      shakeRaf1.current = null;
+    }
+    if (shakeRaf2.current !== null) {
+      window.cancelAnimationFrame(shakeRaf2.current);
+      shakeRaf2.current = null;
+    }
+  };
+
+  useEffect(() => clearShakeTimers, []);
+
+  const triggerShake = () => {
+    clearShakeTimers();
+    setShake(false);
+    // Double-rAF guarantees a clean paint without the class so repeated
+    // invalid attempts always restart the spring shake smoothly from rest.
+    shakeRaf1.current = window.requestAnimationFrame(() => {
+      shakeRaf1.current = null;
+      shakeRaf2.current = window.requestAnimationFrame(() => {
+        shakeRaf2.current = null;
+        setShake(true);
+        // Fallback cleanup only (primary cleanup runs via onAnimationEnd so
+        // the animation is never cut off mid-deceleration).
+        shakeTimer.current = window.setTimeout(() => {
+          shakeTimer.current = null;
+          setShake(false);
+        }, SHAKE_DURATION_MS + 120);
+      });
+    });
+  };
+
+  const syncCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (typeof event.getModifierState === 'function') {
+      setCapsLockOn(event.getModifierState('CapsLock'));
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCredentialError(false);
+
+    const trimmedIdentifier = identifier.trim();
+    const nextFieldErrors: { identifier?: string; password?: string } = {};
+    if (!trimmedIdentifier) {
+      nextFieldErrors.identifier = 'Enter your username, email, or OSCA ID.';
+    }
+    if (!password) {
+      nextFieldErrors.password = 'Enter your password.';
+    }
+
+    if (nextFieldErrors.identifier || nextFieldErrors.password) {
+      setFieldErrors(nextFieldErrors);
+      triggerShake();
+      if (nextFieldErrors.identifier) {
+        identifierRef.current?.focus();
+      } else {
+        passwordRef.current?.focus();
+      }
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
     try {
-      await login(identifier, password, rememberMe);
+      await login(trimmedIdentifier, password, rememberMe);
     } catch (error: any) {
       console.error(error);
-      notify('Invalid credentials. Please check your ID/Email and password.', 'error');
-      setShake(false);
-      window.requestAnimationFrame(() => setShake(true));
-      if (shakeTimer.current) window.clearTimeout(shakeTimer.current);
-      shakeTimer.current = window.setTimeout(() => setShake(false), DURATION.emphasis);
+      setCredentialError(true);
+      notify(resolveLoginErrorMessage(error), 'error');
+      triggerShake();
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="login-shell min-h-screen bg-[#F6F8FB] flex flex-col overflow-hidden selection:bg-orange-100">
-      {/* Mobile top bar - minimal */}
-      <div className="login-rise flex md:hidden items-center gap-3 px-5 h-[56px] bg-white border-b border-slate-200 shrink-0" style={{ animationDelay: '30ms' }}>
-        <img src="img/pjn_logo.png" alt="Pagsanjan" width={28} height={28} decoding="async" className="login-seal h-7 w-7 object-contain" style={{ animationDelay: '60ms' }} />
-        <img src="img/osca_logo.png" alt="OSCA" width={28} height={28} decoding="async" className="login-seal h-7 w-7 object-contain" style={{ animationDelay: '90ms' }} />
-        <span className="text-[11px] font-extrabold tracking-[0.14em] text-slate-700 uppercase">OSCA Pagsanjan</span>
+    <div className="login-page min-h-screen w-full bg-canvas flex flex-col lg:flex-row">
+      {/* LEFT PANEL — Full-Height Backdrop Holding the Inset Rounded Carousel Container for Clear Separation */}
+      <div className="w-full lg:w-[60%] xl:w-[63%] 2xl:w-[66%] shrink-0 bg-canvas p-3 sm:p-4 lg:p-5 flex">
+        <div className="relative w-full h-[240px] sm:h-[310px] lg:h-auto lg:min-h-[calc(100vh-40px)] rounded-[20px] lg:rounded-[24px] overflow-hidden bg-slate-200 border border-slate-200/90 ring-1 ring-slate-900/[0.05] shadow-[0_20px_50px_-18px_rgba(15,23,42,0.18),0_6px_18px_-8px_rgba(15,23,42,0.08)]">
+          <ImageCarousel
+            images={LOGIN_CAROUSEL_SLIDES}
+            interval={5000}
+            tone="clean"
+            controlsPlacement="inside"
+            showCaptions={false}
+            showDots={false}
+            ariaLabel="OSCA Pagsanjan community highlights"
+            compact={isMobile}
+            photoTintClassName="bg-black/10"
+          />
+        </div>
       </div>
 
-      <div className="login-rise flex flex-1 min-h-0 flex-col md:flex-row" style={{ animationDelay: '60ms' }}>
-        {/* LEFT — image, 2-column preserved */}
-        <div className="hidden md:flex md:w-[50%] lg:w-[52%] relative overflow-hidden bg-[#0B1220]">
-          <div
-            className="login-photo absolute inset-0 bg-cover bg-center bg-no-repeat"
-            style={{ backgroundImage: 'url("img/arch.jpg")' }}
-            aria-hidden
-          />
-          {/* refined color: deep ink veil + warm amber lift — no blue cast */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1220]/90 via-[#0B1220]/55 to-[#0B1220]/10" />
-          <div className="absolute inset-0 bg-gradient-to-br from-black/10 via-transparent to-amber-900/15" />
-          <div className="absolute inset-0 ring-1 ring-white/10 ring-inset" />
+      {/* RIGHT PANEL — Floating Card Stage */}
+      <div className="relative flex-1 min-w-0 bg-canvas flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8 lg:px-10 xl:px-12 overflow-hidden">
+        {/* Subtle ambient radial highlight behind the floating card */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(255,255,255,0.92)_0%,rgba(244,247,251,0)_68%)] dark:bg-[radial-gradient(circle_at_50%_42%,rgba(47,111,214,0.10)_0%,rgba(15,17,21,0)_68%)]"
+        />
 
-          <div className="relative z-10 flex h-full w-full flex-col justify-end p-8 lg:p-10 xl:p-12">
-            {/* Bottom branding */}
-            <div className="login-rise max-w-[520px]" style={{ animationDelay: '220ms' }}>
-              <div className="flex items-start gap-4">
-                <div className="relative hidden lg:flex items-center gap-3 shrink-0 pt-1">
-                  <span className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(232,119,34,0.28)_0%,transparent_70%)]" aria-hidden />
-                  <img src="img/pjn_logo.png" alt="Pagsanjan Seal" width={44} height={44} decoding="async" className="login-seal relative h-11 w-11 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]" style={{ animationDelay: '150ms' }} />
-                  <img src="img/osca_logo.png" alt="OSCA Logo" width={44} height={44} decoding="async" className="login-seal relative h-11 w-11 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]" style={{ animationDelay: '180ms' }} />
-                </div>
-                <div className="relative pl-4">
-                  <span className="login-rule absolute left-0 top-0 h-full w-[3px] origin-top bg-[#E87722]" aria-hidden />
-                  <h2 className="text-[22px] xl:text-[26px] font-semibold leading-[1.15] tracking-[-0.02em] text-white">
-                    Office for Senior Citizens&apos; Affairs
-                    <span className="block font-light text-white/85">Management Information System</span>
-                  </h2>
-                </div>
-              </div>
-            </div>
-          </div>
+        {/* Top-right theme switcher */}
+        <div className="relative z-20 flex justify-end mb-4">
+          <ThemeToggle showLabel />
         </div>
 
-        {/* RIGHT — form */}
-        <div className="flex flex-1 min-w-0 items-center justify-center bg-[#F6F8FB] relative px-4 py-8 sm:px-6 sm:py-10 md:px-8 lg:px-12">
-          {/* refined palette: warm peach + cool slate, static so GPU fill-rate stays free for the card entrance */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-            <div className="absolute -top-24 -right-24 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgba(255,241,230,0.95)_0%,transparent_70%)] opacity-90" />
-            <div className="absolute -bottom-32 -left-16 h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(234,240,248,0.85)_0%,transparent_70%)] opacity-70" />
-          </div>
+        <div className="login-card-enter relative w-full max-w-[420px] mx-auto my-auto">
+          <div
+            onAnimationEnd={(e) => {
+              if (e.animationName === 'loginCardShake') {
+                clearShakeTimers();
+                setShake(false);
+              }
+            }}
+            className={`login-card relative w-full rounded-[24px] bg-surface p-6 sm:p-8 border border-line ring-1 ring-slate-900/[0.03] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.14),0_10px_24px_-10px_rgba(15,23,42,0.07),0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-[0_12px_36px_-14px_rgba(0,0,0,0.55)] dark:ring-white/[0.04] ${
+              shake ? 'login-shake' : ''
+            }`}
+          >
+            {/* Dual-Emblem OSCA Pagsanjan Lockup */}
+            <header className="login-stagger-1 mb-7 flex flex-col items-center text-center">
+              <div className="inline-flex items-center gap-3.5 mb-4">
+                <div className="h-16 w-16 sm:h-[70px] sm:w-[70px] rounded-full bg-white p-1 ring-1 ring-slate-900/[0.08] shadow-[0_2px_10px_-3px_rgba(15,23,42,0.12)] flex items-center justify-center transition-transform duration-200 hover:scale-105">
+                  <img
+                    src="img/pjn_logo.png"
+                    alt="Municipality of Pagsanjan Seal"
+                    width={62}
+                    height={62}
+                    decoding="async"
+                    className="h-full w-full object-contain rounded-full"
+                  />
+                </div>
+                <span className="h-8 w-px bg-slate-200" aria-hidden="true" />
+                <div className="h-16 w-16 sm:h-[70px] sm:w-[70px] rounded-full bg-white p-1 ring-1 ring-slate-900/[0.08] shadow-[0_2px_10px_-3px_rgba(15,23,42,0.12)] flex items-center justify-center transition-transform duration-200 hover:scale-105">
+                  <img
+                    src="img/osca_logo.png"
+                    alt="OSCA Pagsanjan Logo"
+                    width={62}
+                    height={62}
+                    decoding="async"
+                    className="h-full w-full object-contain rounded-full"
+                  />
+                </div>
+              </div>
+              <h1 className="text-[24px] sm:text-[26px] font-bold tracking-[-0.025em] text-slate-900 leading-tight">
+                OSCA Pagsanjan
+              </h1>
+              <p className="mt-1 text-[13.5px] sm:text-[14px] font-medium text-slate-500">
+                Municipality of Pagsanjan, Laguna
+              </p>
+            </header>
 
-          <div className="login-card relative w-full max-w-[420px]" style={{ animationDelay: '40ms' }}>
-            <div className={`relative bg-white rounded-[24px] border border-slate-200/70 shadow-[0_24px_64px_-24px_rgba(15,23,42,0.14),0_10px_18px_-10px_rgba(15,23,42,0.06)] overflow-hidden ${shake ? 'login-shake' : ''}`}>
-              {/* refined hairline: warm amber to cool slate */}
-              <div className="relative h-[3px] w-full overflow-hidden bg-slate-100">
-                <div className="login-bar absolute inset-0 origin-left bg-gradient-to-r from-[#E87722] via-[#F59E0B] to-[#334155]" />
+            <form onSubmit={handleLogin} noValidate className="space-y-4">
+              {/* Username or Email */}
+              <div className="login-stagger-2 space-y-1.5">
+                <label
+                  htmlFor="login-identifier"
+                  className="block text-[13.5px] font-semibold text-slate-700"
+                >
+                  Username or Email
+                </label>
+                <div
+                  className={`group relative flex items-center h-11 rounded-xl overflow-hidden border bg-slate-50/60 transition-[border-color,background-color,box-shadow] duration-150 focus-within:bg-white ${
+                    fieldErrors.identifier || credentialError
+                      ? 'border-rose-400 bg-rose-50/30 focus-within:border-rose-500 focus-within:ring-[3px] focus-within:ring-rose-500/15'
+                      : 'border-slate-200/90 hover:border-slate-300 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15'
+                  }`}
+                >
+                  <User
+                    size={17}
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                    className={`pointer-events-none ml-3.5 shrink-0 transition-colors duration-150 ${
+                      fieldErrors.identifier || credentialError
+                        ? 'text-rose-500'
+                        : 'text-slate-400 group-focus-within:text-primary'
+                    }`}
+                  />
+                  <input
+                    ref={identifierRef}
+                    id="login-identifier"
+                    name="identifier"
+                    type="text"
+                    value={identifier}
+                    onChange={(e) => {
+                      setIdentifier(e.target.value);
+                      if (fieldErrors.identifier) {
+                        setFieldErrors((prev) => ({ ...prev, identifier: undefined }));
+                      }
+                      if (credentialError) setCredentialError(false);
+                    }}
+                    placeholder="name@osca.gov.ph or OSCA ID"
+                    autoComplete="username"
+                    data-focus-ring="none"
+                    aria-invalid={Boolean(fieldErrors.identifier || credentialError)}
+                    aria-describedby={fieldErrors.identifier ? 'login-identifier-error' : undefined}
+                    className="w-full h-full px-3 bg-transparent border-0 text-[14.5px] font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 shadow-none"
+                  />
+                </div>
+                {fieldErrors.identifier && (
+                  <p id="login-identifier-error" className="login-alert-in text-[12.5px] font-medium text-rose-600">
+                    {fieldErrors.identifier}
+                  </p>
+                )}
               </div>
 
-              <div className="px-6 sm:px-8 pt-7 sm:pt-8 pb-7 sm:pb-8">
-                <div className="login-reveal mb-7" style={{ animationDelay: '120ms' }}>
-                  <h1 className="text-[26px] font-extrabold tracking-[-0.03em] text-[#0F172A] leading-none">Sign In</h1>
-                  <p className="mt-2 text-[13px] leading-5 text-slate-500 font-medium">Enter your credentials to access the workspace.</p>
-                </div>
-
-                <form onSubmit={handleLogin} className="space-y-4">
-                  <div className="group/field login-reveal space-y-1.5" style={{ animationDelay: '160ms' }}>
-                    <label htmlFor="login-identifier" className="block text-[11px] font-bold tracking-[0.12em] text-slate-500 uppercase transition-colors duration-200 group-focus-within/field:text-[#C46218]">
-                      Username
-                    </label>
-                    <div className="relative">
-                      <div className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-slate-400 transition-[transform,color] duration-200 group-focus-within/field:-translate-y-[calc(50%+1px)] group-focus-within/field:scale-110 group-focus-within/field:text-[#E87722]">
-                        <User size={17} strokeWidth={1.9} />
-                      </div>
-                      <input
-                        id="login-identifier"
-                        type="text"
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="example@osca.gov.ph or 0001"
-                        autoComplete="username"
-                        required
-                        className="login-input w-full rounded-[14px] border border-slate-200 bg-[#FCFCFD] py-[12.5px] pl-[42px] pr-4 text-[14px] font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-[border-color,background-color,box-shadow] duration-200 hover:border-slate-300 hover:bg-white"
-                      />
-                      <span className="login-underline pointer-events-none absolute inset-x-5 bottom-[1px] h-[2px] origin-left rounded-full bg-[#E87722]/80" aria-hidden />
-                    </div>
-                  </div>
-
-                  <div className="group/field login-reveal space-y-1.5" style={{ animationDelay: '200ms' }}>
-                    <label htmlFor="login-password" className="block text-[11px] font-bold tracking-[0.12em] text-slate-500 uppercase transition-colors duration-200 group-focus-within/field:text-[#C46218]">
-                      Password
-                    </label>
-                    <div className="relative">
-                      <div className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-slate-400 transition-[transform,color] duration-200 group-focus-within/field:-translate-y-[calc(50%+1px)] group-focus-within/field:scale-110 group-focus-within/field:text-[#E87722]">
-                        <Lock size={17} strokeWidth={1.9} />
-                      </div>
-                      <input
-                        id="login-password"
-                        type={showPassword ? 'text' : 'password'}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Password"
-                        autoComplete="current-password"
-                        required
-                        className="login-input w-full rounded-[14px] border border-slate-200 bg-[#FCFCFD] py-[12.5px] pl-[42px] pr-[46px] text-[14px] font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-[border-color,background-color,box-shadow] duration-200 hover:border-slate-300 hover:bg-white"
-                      />
-                      <span className="login-underline pointer-events-none absolute inset-x-5 bottom-[1px] h-[2px] origin-left rounded-full bg-[#E87722]/80" aria-hidden />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-1.5 top-1/2 z-10 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:scale-95 transition-[transform,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E87722]/25"
-                      >
-                        <span key={showPassword ? 'visible' : 'hidden'} className="login-icon-pop inline-flex">
-                          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="login-reveal flex items-center justify-between pt-0.5" style={{ animationDelay: '240ms' }}>
-                    <label className="flex items-center gap-2.5 cursor-pointer select-none group">
-                      <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="peer sr-only" />
-                      <span className="grid h-[18px] w-[18px] place-items-center rounded-[6px] border border-slate-300 bg-white transition-[background-color,border-color,box-shadow] duration-200 peer-checked:bg-[#E87722] peer-checked:border-[#E87722] peer-checked:shadow-[0_2px_8px_rgba(232,119,34,0.35)] peer-focus-visible:ring-2 peer-focus-visible:ring-[#E87722]/20 peer-checked:[&_svg]:scale-100 peer-checked:[&_svg]:opacity-100 group-hover:border-slate-400">
-                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" className="scale-0 opacity-0 transition-[transform,opacity] duration-150"><path d="M2.5 6L4.9 8.4L9.5 3.1" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                      </span>
-                      <span className="text-[12.5px] font-semibold text-slate-600 group-hover:text-slate-800 transition-colors">Remember Me</span>
-                    </label>
-                    <button type="button" className="text-[12.5px] font-semibold text-[#E87722] hover:text-[#C46218] underline-offset-4 hover:underline transition-colors">
-                      Forgot Password?
-                    </button>
-                  </div>
-
-                  <div className="login-reveal" style={{ animationDelay: '280ms' }}>
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="group relative w-full overflow-hidden inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#E87722] px-5 py-[13.5px] text-[12px] font-extrabold tracking-[0.08em] text-white uppercase shadow-[0_10px_22px_-12px_rgba(232,119,34,0.95)] hover:bg-[#D86918] hover:shadow-[0_14px_28px_-14px_rgba(232,119,34,0.9)] hover:-translate-y-[0.5px] active:translate-y-[0.5px] active:shadow-[0_6px_14px_-10px_rgba(232,119,34,0.9)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 transition-[transform,background-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FFE8D3]"
-                    >
-                      <span className="login-btn-sheen pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-[220%] -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[320%]" aria-hidden />
-                      <span className="relative z-10 inline-flex items-center justify-center gap-2">
-                        {loading ? (
-                          <>
-                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                            Authenticating...
-                          </>
-                        ) : (
-                          <>
-                            <LogIn size={16} strokeWidth={2.1} className="-ml-0.5 transition-transform group-hover:translate-x-0.5" />
-                            Sign In
-                          </>
-                        )}
-                      </span>
-                    </button>
-                  </div>
-                </form>
-
-                <div className="login-reveal mt-6" style={{ animationDelay: '320ms' }}>
-                  <div className="relative flex items-center gap-3 py-3">
-                    <div className="h-px flex-1 bg-slate-200/80" />
-                    <span className="text-[10.5px] font-bold tracking-[0.16em] text-slate-400 uppercase">New to OSCA?</span>
-                    <div className="h-px flex-1 bg-slate-200/80" />
-                  </div>
+              {/* Password */}
+              <div className="login-stagger-3 space-y-1.5">
+                <label
+                  htmlFor="login-password"
+                  className="block text-[13.5px] font-semibold text-slate-700"
+                >
+                  Password
+                </label>
+                <div
+                  className={`group relative flex items-center h-11 rounded-xl overflow-hidden border bg-slate-50/60 transition-[border-color,background-color,box-shadow] duration-150 focus-within:bg-white ${
+                    fieldErrors.password || credentialError
+                      ? 'border-rose-400 bg-rose-50/30 focus-within:border-rose-500 focus-within:ring-[3px] focus-within:ring-rose-500/15'
+                      : 'border-slate-200/90 hover:border-slate-300 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15'
+                  }`}
+                >
+                  <Lock
+                    size={17}
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                    className={`pointer-events-none ml-3.5 shrink-0 transition-colors duration-150 ${
+                      fieldErrors.password || credentialError
+                        ? 'text-rose-500'
+                        : 'text-slate-400 group-focus-within:text-primary'
+                    }`}
+                  />
+                  <input
+                    ref={passwordRef}
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (fieldErrors.password) {
+                        setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                      }
+                      if (credentialError) setCredentialError(false);
+                    }}
+                    onKeyDown={syncCapsLock}
+                    onKeyUp={syncCapsLock}
+                    onBlur={(e) => {
+                      if (e.relatedTarget !== toggleBtnRef.current) {
+                        setCapsLockOn(false);
+                      }
+                    }}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    data-focus-ring="none"
+                    aria-invalid={Boolean(fieldErrors.password || credentialError)}
+                    aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
+                    className="w-full h-full pl-3 pr-1.5 bg-transparent border-0 text-[14.5px] font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 shadow-none"
+                  />
                   <button
+                    ref={toggleBtnRef}
                     type="button"
-                    onClick={onRegister}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-[14px] border border-slate-200 bg-white px-5 py-[13px] text-[12px] font-bold tracking-[0.07em] text-slate-700 uppercase hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 active:bg-slate-100 hover:-translate-y-[0.5px] active:translate-y-0 transition-[transform,background-color,border-color,color] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    className="mr-1.5 h-8 w-8 shrink-0 rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 grid place-items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
-                    <UserPlus size={16} strokeWidth={1.9} className="text-slate-400" />
-                    Apply for Senior Citizen ID
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
+                {fieldErrors.password && (
+                  <p id="login-password-error" className="login-alert-in text-[12.5px] font-medium text-rose-600">
+                    {fieldErrors.password}
+                  </p>
+                )}
+
+                {/* Caps Lock Warning */}
+                <div aria-live="polite">
+                  {capsLockOn && (
+                    <p
+                      role="status"
+                      className="login-alert-in mt-1 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-200/80 px-2.5 py-1 text-[12.5px] font-medium text-amber-900"
+                    >
+                      <AlertTriangle size={13} className="text-amber-600 shrink-0" aria-hidden="true" />
+                      <span>Caps Lock is on</span>
+                    </p>
+                  )}
+                </div>
               </div>
+
+              {/* Remember me & Forgot password */}
+              <div className="login-stagger-4 flex items-center justify-between gap-2 pt-0.5">
+                <label className="inline-flex items-center gap-2 min-h-[36px] -ml-1.5 px-1.5 rounded-lg hover:bg-slate-50 cursor-pointer select-none group transition-colors">
+                  <span className="relative inline-flex items-center justify-center">
+                    <input
+                      type="checkbox"
+                      name="remember_me"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="h-[17px] w-[17px] rounded-[5px] border border-slate-300 bg-surface grid place-items-center transition-all duration-150 group-hover:border-slate-400 peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-2"
+                    >
+                      <Check
+                        size={12}
+                        strokeWidth={3}
+                        className={`text-white transition-transform duration-150 ${
+                          rememberMe ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
+                        }`}
+                      />
+                    </span>
+                  </span>
+                  <span className="text-[13.5px] font-medium text-slate-600 group-hover:text-slate-900 transition-colors">
+                    Remember me
+                  </span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    notify(
+                      'Please contact the OSCA Pagsanjan office or your system administrator to reset your password.',
+                      'info'
+                    )
+                  }
+                  className="min-h-[36px] -mr-1.5 px-1.5 inline-flex items-center rounded-lg text-[13.5px] font-semibold text-primary hover:text-primary-hover hover:underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  Forgot password?
+                </button>
+              </div>
+
+              {/* Primary Sign In Action */}
+              <div className="login-stagger-5 pt-1">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-11 px-4 rounded-xl bg-primary hover:bg-primary-hover active:scale-[0.99] text-primary-contrast text-[14.5px] font-semibold tracking-[-0.01em] shadow-sm inline-flex items-center justify-center gap-2 transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus/25"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+                      <span>Signing in...</span>
+                    </>
+                  ) : (
+                    <span>Sign In</span>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            {/* Distinct Citizen Application Path */}
+            <div className="login-stagger-5 mt-5 pt-5 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={onRegister}
+                className="group w-full h-11 px-4 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-slate-100/80 hover:border-slate-300 active:scale-[0.99] text-[14px] font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center justify-center gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+              >
+                <span>Apply for Senior Citizen ID</span>
+                <ArrowRight
+                  size={15}
+                  aria-hidden="true"
+                  className="text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-slate-700"
+                />
+              </button>
             </div>
           </div>
         </div>
+
+        {/* Single-line high-contrast footer at bottom of right panel */}
+        <footer className="relative mt-6 text-center">
+          <p className="text-[12.5px] font-medium text-slate-500 leading-snug sm:whitespace-nowrap">
+            &copy; 2026 OSCA Pagsanjan &middot; Authorized personnel only.
+          </p>
+        </footer>
       </div>
 
       <style>{`
-        .login-shell {
-          animation: loginFade var(--motion-base) var(--ease-out) both;
+        .login-card-enter {
+          animation: loginCardEnter var(--motion-page, 360ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
         }
-        .login-rise {
-          animation: loginRise var(--motion-page) var(--ease-out) both;
+        .login-stagger-1 {
+          animation: loginItemRise var(--motion-slow, 320ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 40ms both;
         }
-        .login-reveal {
-          animation: loginReveal var(--motion-slow) var(--ease-out) both;
+        .login-stagger-2 {
+          animation: loginItemRise var(--motion-slow, 320ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 80ms both;
         }
-        .login-card {
-          animation: loginCardIn var(--motion-page) var(--ease-out) both;
+        .login-stagger-3 {
+          animation: loginItemRise var(--motion-slow, 320ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 120ms both;
         }
-
-        .login-photo {
-          animation: loginPhotoIn var(--motion-page) var(--ease-out) both;
+        .login-stagger-4 {
+          animation: loginItemRise var(--motion-slow, 320ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 160ms both;
         }
-
-        .login-seal {
-          animation: loginSealPop var(--motion-slow) var(--ease-spring) both;
+        .login-stagger-5 {
+          animation: loginItemRise var(--motion-slow, 320ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 200ms both;
         }
-        .login-rule {
-          animation: loginRule var(--motion-slow) var(--ease-out) var(--motion-fast) both;
+        .login-alert-in {
+          animation: loginAlertIn var(--motion-base, 200ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
         }
-
-        .login-bar {
-          animation: loginBarDraw var(--motion-emphasis) var(--ease-out) var(--motion-fast) both;
-        }
-
-        .login-underline {
-          transform: scale3d(0, 1, 1);
-          transition: transform var(--motion-base) var(--ease-out);
-        }
-        .group\\/field:focus-within .login-underline {
-          transform: scale3d(1, 1, 1);
-        }
-
-        .login-input:focus {
-          background-color: #ffffff !important;
-          border-color: rgba(232, 119, 34, 0.45) !important;
-          box-shadow: 0 0 0 4px #FFF1E6 !important;
-          caret-color: #E87722;
-        }
-        .login-input::selection {
-          background-color: #FFE2C7;
-        }
-
-        .login-icon-pop {
-          animation: loginIconPop var(--motion-base) var(--ease-spring) both;
-        }
-
         .login-shake {
-          animation: loginShake var(--motion-emphasis) var(--ease-out) both;
+          animation: loginCardShake ${SHAKE_DURATION_MS}ms both;
+          will-change: transform;
         }
-
-        @keyframes loginFade {
-          from { opacity: 0; }
-          to { opacity: 1; }
+        @keyframes loginCardEnter {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 14px, 0) scale3d(0.975, 0.975, 1);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+          }
         }
-        @keyframes loginRise {
-          from { opacity: 0; transform: translate3d(0, 12px, 0); }
-          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        @keyframes loginItemRise {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 8px, 0);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
         }
-        @keyframes loginReveal {
-          from { opacity: 0; transform: translate3d(0, 10px, 0); }
-          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        @keyframes loginAlertIn {
+          from {
+            opacity: 0;
+            transform: translate3d(0, -4px, 0) scale3d(0.98, 0.98, 1);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+          }
         }
-        @keyframes loginCardIn {
-          from { opacity: 0; transform: translate3d(0, 16px, 0) scale3d(0.985, 0.985, 1); }
-          to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+        @keyframes loginCardShake {
+          0% {
+            transform: translate3d(0, 0, 0);
+            animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+          }
+          14% {
+            transform: translate3d(-7px, 0, 0);
+            animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+          }
+          30% {
+            transform: translate3d(6px, 0, 0);
+            animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+          }
+          46% {
+            transform: translate3d(-4px, 0, 0);
+            animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+          }
+          62% {
+            transform: translate3d(2.5px, 0, 0);
+            animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+          }
+          76% {
+            transform: translate3d(-1px, 0, 0);
+            animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1);
+          }
+          88% {
+            transform: translate3d(0.4px, 0, 0);
+            animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+          }
+          100% {
+            transform: translate3d(0, 0, 0);
+          }
         }
-        @keyframes loginPhotoIn {
-          from { opacity: 0.25; }
-          to { opacity: 1; }
-        }
-        @keyframes loginSealPop {
-          from { opacity: 0; transform: translate3d(0, 6px, 0) scale3d(0.86, 0.86, 1); }
-          to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
-        }
-        @keyframes loginRule {
-          from { opacity: 0; transform: scale3d(1, 0.2, 1); }
-          to { opacity: 1; transform: scale3d(1, 1, 1); }
-        }
-        @keyframes loginBarDraw {
-          from { transform: scale3d(0, 1, 1); }
-          to { transform: scale3d(1, 1, 1); }
-        }
-        @keyframes loginIconPop {
-          from { opacity: 0; transform: scale3d(0.7, 0.7, 1) rotate(-8deg); }
-          to { opacity: 1; transform: scale3d(1, 1, 1) rotate(0deg); }
-        }
-        @keyframes loginShake {
-          0%, 100% { transform: translate3d(0, 0, 0); }
-          20% { transform: translate3d(-6px, 0, 0); }
-          40% { transform: translate3d(5px, 0, 0); }
-          60% { transform: translate3d(-3px, 0, 0); }
-          80% { transform: translate3d(2px, 0, 0); }
-        }
-
         @media (prefers-reduced-motion: reduce) {
-          .login-shell,
-          .login-rise,
-          .login-reveal,
+          .login-card-enter,
           .login-card,
-          .login-photo,
-          .login-seal,
-          .login-rule,
-          .login-bar,
-          .login-icon-pop,
+          .login-stagger-1,
+          .login-stagger-2,
+          .login-stagger-3,
+          .login-stagger-4,
+          .login-stagger-5,
+          .login-alert-in,
           .login-shake {
             animation: none !important;
-          }
-          .login-underline,
-          .login-photo {
-            transition: none !important;
           }
         }
       `}</style>

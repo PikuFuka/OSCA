@@ -23,6 +23,7 @@ import { requestsAPI, seniorsAPI } from '../services/api';
 import Skeleton from './Skeleton';
 import { ApprovalSkeleton } from './skeletons';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
+import { AvailableOscaIdPicker } from '../shared/components/AvailableOscaIdPicker';
 interface ApprovalViewProps {
     notify: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
     setView?: (view: ViewType) => void;
@@ -192,12 +193,18 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
         setCurrentPage(nextPage);
         await fetchRequests(nextPage);
         notify(`Request ${type === 'Approve' ? 'approved' : 'rejected'} successfully.`, type === 'Approve' ? 'success' : 'info');
-      } catch (error) {
+      } catch (error: any) {
         setRequests(prevRequests);
         setPagination(prevPagination);
         setSelectedRequest(prevSelected);
         setCurrentPage(prevPage);
-        notify(`Failed to ${type?.toLowerCase()} request.`, 'error');
+        const serverMessage = error?.response?.data?.message || error?.message;
+        notify(
+          typeof serverMessage === 'string' && /already in use/i.test(serverMessage)
+            ? serverMessage
+            : `Failed to ${type?.toLowerCase()} request.`,
+          'error'
+        );
       } finally {
         setIsProcessing(false);
       }
@@ -684,20 +691,34 @@ const ApprovalView: React.FC<ApprovalViewProps> = ({ notify, setView }) => {
         onConfirm={handleAction}
         onCancel={() => { setApprovalOscaId(''); setConfirmState({ isOpen: false, type: null, id: null }); }}
         loading={isProcessing}
+        maxWidthClassName={
+          confirmState.type === 'Approve' && !isIdReplacementApproval ? 'max-w-[34rem]' : 'max-w-[28rem]'
+        }
+        layout={confirmState.type === 'Approve' && !isIdReplacementApproval ? 'compact' : 'centered'}
       >
         {confirmState.type === 'Approve' && !isIdReplacementApproval && (
-          <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
-            <label htmlFor="confirm-approval-osca-id" className="text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-600 mb-2 block">Assign OSCA ID</label>
+          <div className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/90">
+            <label
+              htmlFor="confirm-approval-osca-id"
+              className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600 mb-2 block"
+            >
+              Assign OSCA ID
+            </label>
             <input
               id="confirm-approval-osca-id"
               name="confirmApprovalOscaId"
               type="text"
-              placeholder="Enter OSCA ID"
-              className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-200 focus:ring-4 focus:ring-emerald-50 focus:border-emerald-500 transition-[border-color,box-shadow] duration-150 font-bold text-emerald-900 text-lg tracking-wider"
+              placeholder="Enter new ID or pick an available ID below"
+              className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:ring-4 focus:ring-emerald-100/80 focus:border-emerald-500 transition-[border-color,box-shadow] duration-150 font-bold text-slate-900 text-[16px] tracking-wider tabular-nums placeholder:text-[13.5px] placeholder:font-medium placeholder:text-slate-400 placeholder:tracking-normal outline-none"
               value={approvalOscaId}
-              onChange={e => setApprovalOscaId(e.target.value)}
+              onChange={(e) => setApprovalOscaId(e.target.value)}
             />
-            <p className="text-[11px] text-emerald-500 font-semibold mt-2">Enter the OSCA ID to assign to this member.</p>
+            <AvailableOscaIdPicker
+              open={confirmState.isOpen && confirmState.type === 'Approve' && !isIdReplacementApproval}
+              value={approvalOscaId}
+              onSelect={setApprovalOscaId}
+              accent="emerald"
+            />
           </div>
         )}
       </ConfirmModal>

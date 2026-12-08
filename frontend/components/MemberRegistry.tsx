@@ -30,6 +30,7 @@ import { seniorsAPI, activityLogsAPI, reportsAPI } from '../services/api';
 import { useOptionalBackgroundTasks } from '../context/BackgroundTasksContext';
 import { useBarangays } from '../hooks/useBarangays';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
+import { AvailableOscaIdPicker } from '../shared/components/AvailableOscaIdPicker';
 import { IdPrintPair, ID_CARD_PRINT_CSS, ID_PRINT_PAGE_CSS } from '../features/registry/print/IdCardPrint';
 import ConfirmModal from './ConfirmModal';
 import SeniorHistorySection from '../features/registry/history/SeniorHistorySection';
@@ -1922,7 +1923,7 @@ const MemberRegistry: React.FC<RegistryProps> = ({
                   closeOnEscape={false}
                   ariaLabel="Processing photo"
                   backdropClassName="fixed inset-0 z-[120] bg-slate-900/55 flex items-center justify-center p-6"
-                  panelClassName="w-full max-w-sm bg-[#FFFBF1] rounded-3xl shadow-2xl border border-white/60 px-6 py-7 text-center"
+                  panelClassName="w-full max-w-sm bg-amber-50 dark:bg-surface-elevated rounded-3xl shadow-2xl border border-line px-6 py-7 text-center"
                 >
                   <div className="mx-auto mb-4 w-16 h-16 rounded-2xl bg-white/70 border border-slate-200/80 flex items-center justify-center shadow-sm">
                     <img src="img/pjn_logo.png" alt="Pagsanjan Logo" width={40} height={40} decoding="async" className="w-10 h-10 object-contain" />
@@ -2316,6 +2317,13 @@ const MemberRegistry: React.FC<RegistryProps> = ({
                     <div className="md:col-span-2">
                       <label htmlFor="edit-oscaId" className="text-[10px] font-bold uppercase tracking-widest text-blue-500 mb-1 block pl-1">OSCA ID (Can be updated)</label>
                       <input id="edit-oscaId" name="oscaId" type="text" value={editFormData.oscaId || ''} onChange={e => setEditFormData(prev => ({ ...prev, oscaId: e.target.value }))} className="w-full px-3 py-2.5 rounded-lg text-sm bg-blue-50/50 border border-blue-200 hover:bg-blue-50 hover:border-blue-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-blue-900 outline-none" />
+                      <AvailableOscaIdPicker
+                        open={Boolean(selectedSenior)}
+                        value={editFormData.oscaId || ''}
+                        onSelect={(oscaId) => setEditFormData(prev => ({ ...prev, oscaId }))}
+                        collapsible
+                        accent="blue"
+                      />
                     </div>
                     <div>
                       <label htmlFor="edit-firstName" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1 block pl-1">First Name</label>

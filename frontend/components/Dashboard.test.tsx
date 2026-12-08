@@ -98,6 +98,7 @@ describe('Dashboard refresh robustness', () => {
 
     expect(await screen.findByText('Active Registry')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Today's Birthday Celebrants")).not.toBeInTheDocument();
   });
 
   it('revalidates through the handle without swapping in the skeleton', async () => {
@@ -227,5 +228,94 @@ describe('Dashboard refresh robustness', () => {
     await waitFor(() => {
       expect(seniorsAPI.getStatistics).toHaveBeenCalledWith('Anibong', 'All Years');
     });
+
+    // Active filter chip appears and clears the barangay filter on click.
+    const clearChip = await screen.findByRole('button', { name: /Clear barangay filter Anibong/i });
+    expect(clearChip).toHaveTextContent('Filtered: Brgy. Anibong');
+
+    fireEvent.click(clearChip);
+    await waitFor(() => {
+      expect(seniorsAPI.getStatistics).toHaveBeenLastCalledWith('All Barangays', 'All Years');
+    });
+  });
+
+  it('shows active filter chips for both barangay and year with a Reset all control', async () => {
+    vi.mocked(seniorsAPI.getStatistics).mockResolvedValue({
+      ...statsPayload,
+      allBarangayStats: [
+        { name: 'Anibong', count: 120, intensity: 1 },
+      ],
+    });
+    vi.mocked(requestsAPI.getPending).mockResolvedValue({ total: 0, data: [] });
+    vi.mocked(seniorsAPI.getBirthdays).mockResolvedValue({ count: 0, date: '', seniors: [] });
+
+    render(<Dashboard />);
+    expect(await screen.findByRole('button', { name: /Anibong/i })).toBeInTheDocument();
+    expect(screen.queryByText('Showing all barangays · All years')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Most dense:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Peak\s+Jan/i)).not.toBeInTheDocument();
+
+    const yearSelect = screen.getByLabelText('Filter by year');
+    fireEvent.change(yearSelect, { target: { value: '2024' } });
+    expect(await screen.findByRole('button', { name: /Clear year filter 2024/i })).toHaveTextContent('Year: 2024');
+
+    const anibongTile = await screen.findByRole('button', { name: /Anibong/i });
+    fireEvent.click(anibongTile);
+
+    expect(await screen.findByRole('button', { name: /Clear barangay filter Anibong/i })).toHaveTextContent('Filtered: Brgy. Anibong');
+    expect(screen.getByRole('button', { name: /Clear year filter 2024/i })).toHaveTextContent('Year: 2024');
+
+    fireEvent.click(screen.getByRole('button', { name: /Reset all/i }));
+    await waitFor(() => {
+      expect(seniorsAPI.getStatistics).toHaveBeenLastCalledWith('All Barangays', 'All Years');
+    });
+  });
+
+  it('groups graphs by analytical relationship into trends, demographics, and spatial sections', async () => {
+    vi.mocked(seniorsAPI.getStatistics).mockResolvedValue({
+      ...statsPayload,
+      active: 420,
+      deceased: 12,
+      monthlyStats: [
+        { name: 'Jan', male: 15, female: 25, deceased: 2, pending: 1, centenarians: 0 },
+        { name: 'Feb', male: 20, female: 30, deceased: 3, pending: 2, centenarians: 0 },
+      ],
+      ageRanges: [
+        { range: '60-65', count: 160 },
+        { range: '66-70', count: 260 },
+      ],
+      genders: [
+        { name: 'Female', value: 240 },
+        { name: 'Male', value: 180 },
+      ],
+      topAges: [
+        { age: 68, count: 55 },
+        { age: 70, count: 42 },
+      ],
+      allBarangayStats: [
+        { name: 'Anibong', count: 210, intensity: 1 },
+      ],
+    });
+    vi.mocked(requestsAPI.getPending).mockResolvedValue({ total: 2, data: [] });
+    vi.mocked(seniorsAPI.getBirthdays).mockResolvedValue({ count: 0, date: '', seniors: [] });
+
+    render(<Dashboard />);
+
+    const trendsSection = (await screen.findByRole('heading', { name: 'Trends' })).closest('section')!;
+    expect(trendsSection).not.toHaveClass('dashboard-group-panel');
+    expect(trendsSection).toContainElement(screen.getByText('Registration Velocity'));
+    expect(trendsSection).toContainElement(screen.getByText('Mortality Variance'));
+    expect(trendsSection).not.toContainElement(screen.getByText('Peak Ages'));
+
+    const demographicsSection = screen.getByRole('heading', { name: 'Demographics' }).closest('section')!;
+    expect(demographicsSection).not.toHaveClass('dashboard-group-panel');
+    expect(demographicsSection).toContainElement(screen.getByText('Age Brackets'));
+    expect(demographicsSection).toContainElement(screen.getByText('Peak Ages'));
+    expect(demographicsSection).toContainElement(screen.getByText('Gender Distribution'));
+
+    const geoSection = screen.getByRole('heading', { name: 'Geography' }).closest('section')!;
+    expect(geoSection).not.toHaveClass('dashboard-group-panel');
+    expect(geoSection).toContainElement(screen.getByText('Geographic Heatmap'));
+    expect(geoSection).toContainElement(screen.getByRole('button', { name: /Anibong/i }));
   });
 });

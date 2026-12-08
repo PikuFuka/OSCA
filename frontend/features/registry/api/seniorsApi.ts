@@ -94,9 +94,12 @@ export const seniorsAPI = {
     });
   },
 
-  getAvailableOscaIds: async (search?: string) => {
+  getAvailableOscaIds: async (search?: string, options?: { sort?: 'recent' | 'reuse' }) => {
+    const params: Record<string, string> = {};
+    if (search) params.search = search;
+    if (options?.sort) params.sort = options.sort;
     const response = await api.get('/osca-id-vacancies', {
-      params: search ? { search } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
     });
     return response.data;
   },

@@ -14,6 +14,8 @@ interface ConfirmModalProps {
   cancelLabel?: string;
   variant?: ConfirmVariant;
   loading?: boolean;
+  maxWidthClassName?: string;
+  layout?: 'centered' | 'compact';
   children?: React.ReactNode;
 }
 
@@ -27,42 +29,90 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   cancelLabel = 'Cancel',
   variant = 'primary',
   loading = false,
+  maxWidthClassName = 'max-w-[28rem]',
+  layout = 'centered',
   children,
 }) => {
+  const iconSize = layout === 'compact' ? 22 : 36;
+
   const getVariantStyles = () => {
     switch (variant) {
       case 'danger':
         return {
-          icon: <AlertCircle className="text-rose-600" size={36} />,
-          btn: 'bg-rose-600 hover:bg-rose-700 shadow-rose-200 text-white',
-          bg: 'bg-rose-50 border-rose-100',
-          titleColor: 'text-rose-900',
+          icon: <AlertCircle className="text-rose-600" size={iconSize} />,
+          btn: 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white',
+          bg: 'bg-rose-50 ring-1 ring-inset ring-rose-200/70',
+          titleColor: 'text-slate-900',
         };
       case 'success':
         return {
-          icon: <CheckCircle2 className="text-emerald-600" size={36} />,
-          btn: 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200 text-white',
-          bg: 'bg-emerald-50 border-emerald-100',
-          titleColor: 'text-emerald-950',
+          icon: <CheckCircle2 className="text-emerald-600" size={iconSize} />,
+          btn: 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white',
+          bg: 'bg-emerald-50 ring-1 ring-inset ring-emerald-200/70',
+          titleColor: 'text-slate-900',
         };
       case 'warning':
         return {
-          icon: <AlertCircle className="text-amber-600" size={36} />,
-          btn: 'bg-amber-500 hover:bg-amber-600 shadow-amber-200 text-white',
-          bg: 'bg-amber-50 border-amber-100',
-          titleColor: 'text-amber-950',
+          icon: <AlertCircle className="text-amber-600" size={iconSize} />,
+          btn: 'bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white',
+          bg: 'bg-amber-50 ring-1 ring-inset ring-amber-200/70',
+          titleColor: 'text-slate-900',
         };
       default:
         return {
-          icon: <HelpCircle className="text-blue-600" size={36} />,
-          btn: 'bg-systemBlue hover:bg-blue-800 shadow-blue-200 text-white',
-          bg: 'bg-blue-50 border-blue-100',
+          icon: <HelpCircle className="text-blue-600" size={iconSize} />,
+          btn: 'bg-primary hover:bg-primary-hover text-primary-contrast',
+          bg: 'bg-blue-50 ring-1 ring-inset ring-blue-200/70',
           titleColor: 'text-slate-900',
         };
     }
   };
 
   const styles = getVariantStyles();
+
+  const isCompact = layout === 'compact';
+
+  const actionButtons = (
+    <div
+      className={
+        isCompact
+          ? 'flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 w-full'
+          : 'grid grid-cols-1 sm:grid-cols-2 gap-3 w-full'
+      }
+    >
+      <button
+        type="button"
+        disabled={loading}
+        onClick={onCancel}
+        className={`${
+          isCompact ? 'py-2.5 px-5' : 'order-2 sm:order-1 py-2.5 px-5'
+        } rounded-xl bg-white border border-slate-200/90 text-slate-700 font-semibold text-sm hover:bg-slate-50 hover:border-slate-300 active:scale-[0.985] transition-all duration-150 disabled:opacity-50`}
+      >
+        {cancelLabel}
+      </button>
+      <button
+        type="button"
+        onClick={onConfirm}
+        disabled={loading}
+        className={`${
+          isCompact ? 'py-2.5 px-6' : 'order-1 sm:order-2 py-2.5 px-5'
+        } rounded-xl font-semibold text-sm transition-all duration-150 active:scale-[0.985] shadow-sm flex items-center justify-center gap-2 ${
+          loading
+            ? 'bg-slate-100 text-slate-400 cursor-not-allowed shadow-none border border-slate-200'
+            : styles.btn
+        }`}
+      >
+        {loading ? (
+          <>
+            <RefreshCw size={16} className="animate-spin" />
+            Processing...
+          </>
+        ) : (
+          confirmLabel
+        )}
+      </button>
+    </div>
+  );
 
   return (
     <ModalShell
@@ -73,65 +123,76 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
       role="alertdialog"
       ariaLabel={title}
       backdropClassName="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/50"
-      panelClassName="bg-white rounded-2xl w-full max-w-[28rem] shadow-2xl overflow-hidden border border-slate-200 relative"
+      panelClassName={`bg-surface rounded-[22px] w-full ${maxWidthClassName} shadow-xl overflow-hidden border border-line relative`}
     >
-      {/* Close Button */}
-      <button
-        type="button"
-        aria-label="Close confirmation dialog"
-        disabled={loading}
-        onClick={onCancel}
-        className="absolute top-4 right-4 p-2 bg-slate-50 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors z-10 disabled:opacity-40"
-      >
-        <X size={18} />
-      </button>
+      {isCompact ? (
+        <div className="flex flex-col">
+          <div className="px-6 pt-5 pb-4 border-b border-slate-100/90 flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div
+                className={`w-11 h-11 rounded-2xl ${styles.bg} flex items-center justify-center shrink-0 mt-0.5`}
+              >
+                {styles.icon}
+              </div>
+              <div className="min-w-0">
+                <h3 className={`text-[17px] font-bold ${styles.titleColor} tracking-tight leading-snug`}>
+                  {title}
+                </h3>
+                <p className="text-slate-500 text-[13px] font-medium leading-relaxed mt-0.5">
+                  {message}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Close confirmation dialog"
+              disabled={loading}
+              onClick={onCancel}
+              className="h-8 w-8 -mr-1 -mt-0.5 bg-slate-100/70 hover:bg-slate-200/70 rounded-full text-slate-500 hover:text-slate-700 grid place-items-center transition-all duration-150 active:scale-95 shrink-0 disabled:opacity-40"
+            >
+              <X size={16} />
+            </button>
+          </div>
 
-      <div className="p-8 text-center flex flex-col items-center">
-        {/* Icon Container */}
-        <div
-          className={`w-16 h-16 rounded-2xl ${styles.bg} border-2 border-white shadow-sm flex items-center justify-center mb-6`}
-        >
-          {styles.icon}
+          {children && <div className="px-6 py-4 text-left w-full">{children}</div>}
+
+          <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-100">
+            {actionButtons}
+          </div>
         </div>
-
-        <div className="space-y-2 mb-8">
-          <h3 className={`text-2xl font-black ${styles.titleColor} tracking-tight`}>{title}</h3>
-          <p className="text-slate-500 text-sm font-semibold leading-relaxed max-w-sm mx-auto">
-            {message}
-          </p>
-          {children && <div className="mt-4 text-left">{children}</div>}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+      ) : (
+        <>
+          {/* Close Button */}
           <button
             type="button"
+            aria-label="Close confirmation dialog"
             disabled={loading}
             onClick={onCancel}
-            className="order-2 sm:order-1 py-2.5 px-5 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 hover:border-slate-300 transition-colors duration-200 disabled:opacity-50"
+            className="absolute top-4 right-4 h-8 w-8 bg-slate-100/70 hover:bg-slate-200/70 rounded-full text-slate-500 hover:text-slate-700 grid place-items-center transition-all duration-150 active:scale-95 z-10 disabled:opacity-40"
           >
-            {cancelLabel}
+            <X size={17} />
           </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={loading}
-            className={`order-1 sm:order-2 py-2.5 px-5 rounded-xl font-bold text-sm transition-colors duration-200 shadow-md flex items-center justify-center gap-2 ${
-              loading
-                ? 'bg-slate-100 text-slate-400 cursor-not-allowed shadow-none border border-slate-200'
-                : styles.btn
-            }`}
-          >
-            {loading ? (
-              <>
-                <RefreshCw size={16} className="animate-spin" />
-                Processing...
-              </>
-            ) : (
-              confirmLabel
-            )}
-          </button>
-        </div>
-      </div>
+
+          <div className="p-8 text-center flex flex-col items-center">
+            {/* Icon Container */}
+            <div
+              className={`w-16 h-16 rounded-2xl ${styles.bg} flex items-center justify-center mb-5`}
+            >
+              {styles.icon}
+            </div>
+
+            <div className="space-y-2 mb-6 w-full">
+              <h3 className={`text-2xl font-black ${styles.titleColor} tracking-tight`}>{title}</h3>
+              <p className="text-slate-500 text-sm font-semibold leading-relaxed max-w-sm mx-auto">
+                {message}
+              </p>
+              {children && <div className="mt-4 text-left w-full">{children}</div>}
+            </div>
+
+            {actionButtons}
+          </div>
+        </>
+      )}
     </ModalShell>
   );
 };

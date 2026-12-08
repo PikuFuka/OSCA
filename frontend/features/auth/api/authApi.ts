@@ -51,6 +51,14 @@ export const authAPI = {
     return response.data;
   },
 
+  updateThemePreference: async (themePreference: 'light' | 'dark' | 'system' | 'auto') => {
+    const response = await api.patch('/me/theme', {
+      theme_preference: themePreference,
+    });
+    deleteCache('user-me');
+    return response.data;
+  },
+
   register: async (seniorData: any, files?: { [key: string]: File }) => {
     const formData = new FormData();
     Object.entries(seniorData).forEach(([key, value]) => {

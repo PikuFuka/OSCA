@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { usePresence } from './usePresence';
-import { DURATION } from './tokens';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -69,12 +68,67 @@ export interface ModalShellProps {
 const DEFAULT_BACKDROP =
   'fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50';
 
+const MODAL_FADE_MS = 400;
+
+/* ---- Lightweight trigger-origin tracker for "motion from where it came" --- */
+let lastPointerOrigin: { x: number; y: number; ts: number } | null = null;
+let pointerTrackerAttached = false;
+
+const ensurePointerOriginTracker = () => {
+  if (pointerTrackerAttached || typeof window === 'undefined') return;
+  pointerTrackerAttached = true;
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      lastPointerOrigin = { x: event.clientX, y: event.clientY, ts: Date.now() };
+    },
+    { capture: true, passive: true }
+  );
+};
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+const computeOriginOffset = (): { dx: string; dy: string } => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { dx: '0px', dy: '14px' };
+  }
+
+  let originX: number | null = null;
+  let originY: number | null = null;
+
+  // Prefer the exact recent pointer location; fall back to focused trigger for keyboard users.
+  if (lastPointerOrigin && Date.now() - lastPointerOrigin.ts < 600) {
+    originX = lastPointerOrigin.x;
+    originY = lastPointerOrigin.y;
+  } else {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && active !== document.documentElement) {
+      const rect = active.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        originX = rect.left + rect.width / 2;
+        originY = rect.top + rect.height / 2;
+      }
+    }
+  }
+
+  if (originX === null || originY === null) {
+    return { dx: '0px', dy: '14px' };
+  }
+
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight / 2;
+  const dx = Math.round(clamp((originX - cx) * 0.24, -140, 140));
+  const dy = Math.round(clamp((originY - cy) * 0.24, -100, 100));
+  return { dx: `${dx}px`, dy: `${dy}px` };
+};
+
 /**
- * Accessible, animated dialog shell.
+ * Accessible, origin-aware dialog shell.
  *
- * - Enter AND exit animation (backdrop fade + panel scale), via usePresence.
- * - Keeps rendering the last children during exit, so closing a dialog whose
- *   data was just cleared (e.g. `selected = null`) never crashes mid-fade.
+ * - Smooth 0.4s GPU fade-in/fade-out gliding from and back toward the trigger
+ *   element/click position (zero backdrop blur so it stays locked at 60fps).
+ * - Freezes the last children during fade-out so clearing modal state on close
+ *   never causes empty flicker.
  * - Focus trap, Escape to close, focus restore, ref-counted body scroll lock.
  */
 export const ModalShell: React.FC<ModalShellProps> = ({
@@ -94,7 +148,9 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   panelProps,
   backdropProps,
 }) => {
-  const { mounted, state } = usePresence(open, DURATION.base);
+  ensurePointerOriginTracker();
+
+  const { mounted, state } = usePresence(open, MODAL_FADE_MS);
   const panelRef = useRef<HTMLDivElement>(null);
   const idRef = useRef<symbol>(Symbol('dialog'));
   const onCloseRef = useRef(onClose);
@@ -102,7 +158,15 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   onCloseRef.current = onClose;
   closeOnEscapeRef.current = closeOnEscape;
 
-  // Freeze content while exiting.
+  // Capture trigger origin once on open so enter glides from it and exit glides back to it.
+  const wasOpenRef = useRef(false);
+  const originOffsetRef = useRef<{ dx: string; dy: string }>({ dx: '0px', dy: '14px' });
+  if (open && !wasOpenRef.current) {
+    originOffsetRef.current = computeOriginOffset();
+  }
+  wasOpenRef.current = open;
+
+  // Keep the last rendered children visible while fading out.
   const lastChildrenRef = useRef<React.ReactNode>(children);
   const lastBeforePanelRef = useRef<React.ReactNode>(beforePanel);
   if (open) {
@@ -202,6 +266,13 @@ export const ModalShell: React.FC<ModalShellProps> = ({
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         tabIndex={-1}
+        style={
+          {
+            '--modal-dx': originOffsetRef.current.dx,
+            '--modal-dy': originOffsetRef.current.dy,
+            ...panelProps?.style,
+          } as React.CSSProperties
+        }
         className={`motion-dialog outline-none ${panelClassName}`}
         data-state={state}
       >

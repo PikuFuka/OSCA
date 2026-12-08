@@ -5,18 +5,300 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   Semantic theme tokens (RGB channels so Tailwind opacity modifiers work).
+   Palette ramps (slate, blue, ...) are generated in theme/palette.js.
+   Dark values apply on screen only: printing always uses the light theme.
+   ========================================================================== */
+:root,
+.force-light,
+.report-a4-sheet,
+.batch-print-sheet,
+.id-print-sheet,
+.id-card-preview,
+.print-container {
+  --bg: 243 245 249;
+  --surface: 255 255 255;
+  --surface-elevated: 255 255 255;
+  --border: 226 232 240;
+  --text: 15 23 42;
+  --text-muted: 71 85 105;
+  --primary: 0 102 214;
+  --primary-contrast: 255 255 255;
+  --success: 4 120 87;
+  --warning: 180 83 9;
+  --danger: 190 18 60;
+  --ring: 37 99 235;
+  --surface-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --sparkline-fill-start: 0.44;
+  --sparkline-fill-mid: 0.18;
+  --sparkline-fill-end: 0.03;
+  /* Chart tokens (used directly as SVG paint values) */
+  --chart-1: #3b6fd8;
+  --chart-2: #5b67c4;
+  --chart-3: #2d8a74;
+  --chart-4: #7b66b5;
+  --chart-5: #c48035;
+  --chart-6: #c4566a;
+  --chart-blue-1: #1d4ed8;
+  --chart-blue-2: #2859dc;
+  --chart-blue-3: #3465e0;
+  --chart-blue-4: #4171e4;
+  --chart-blue-5: #507ee7;
+  --chart-blue-6: #608beb;
+  --chart-blue-7: #7098ee;
+  --chart-blue-8: #80a5f0;
+  --chart-blue-9: #90b2f3;
+  --chart-blue-10: #a0bff5;
+  --chart-brand: #2563eb;
+  --chart-rose: #c4566a;
+  --chart-purple: #7b66b5;
+  --chart-slate: #64748b;
+  --chart-axis: #64748b;
+  --chart-ref: #64748b;
+  --chart-grid: #eef2f6;
+  --chart-cursor: #f3f5f9;
+  --chart-dot-fill: #ffffff;
+  --skeleton-stroke: #d8dadf;
+  --skeleton-fill: rgba(228, 230, 235, 0.55);
+  color-scheme: light;
+}
+
+@media screen {
+  :root[data-theme='dark'] {
+    --bg: 15 17 21;
+    --surface: 22 26 33;
+    --surface-elevated: 30 35 44;
+    --border: 42 48 59;
+    --text: 230 232 236;
+    --text-muted: 154 163 175;
+    --primary: 47 111 214;
+    --primary-contrast: 248 250 252;
+    --success: 94 205 160;
+    --warning: 232 184 96;
+    --danger: 242 128 147;
+    --ring: 110 164 245;
+    --focus-ring-color: #6ea4f5;
+    --focus-ring-soft: rgba(110, 164, 245, 0.28);
+    --surface-shadow: none;
+    --sparkline-fill-start: 0.28;
+    --sparkline-fill-mid: 0.07;
+    --sparkline-fill-end: 0;
+    --chart-1: #6a9cf0;
+    --chart-2: #a08ae8;
+    --chart-3: #4fc59a;
+    --chart-4: #e6b25a;
+    --chart-5: #ec7f7f;
+    --chart-6: #6db3d9;
+    --chart-blue-1: #3b78e7;
+    --chart-blue-2: #4681e9;
+    --chart-blue-3: #518aeb;
+    --chart-blue-4: #5c93ed;
+    --chart-blue-5: #679cef;
+    --chart-blue-6: #72a5f1;
+    --chart-blue-7: #7daef3;
+    --chart-blue-8: #88b7f4;
+    --chart-blue-9: #93c0f5;
+    --chart-blue-10: #9dc8f6;
+    --chart-brand: #5b9bf5;
+    --chart-rose: #ef7b92;
+    --chart-purple: #b98ce8;
+    --chart-slate: #6b7482;
+    --chart-axis: #9aa3af;
+    --chart-ref: #64748b;
+    --chart-grid: #262c36;
+    --chart-cursor: #1e232c;
+    --chart-dot-fill: #161a21;
+    --skeleton-stroke: #313844;
+    --skeleton-fill: rgba(49, 56, 68, 0.55);
+    color-scheme: dark;
+  }
+
+  /* Force-light scopes keep native controls light too. */
+  :root[data-theme='dark'] :is(.force-light, .id-card-preview, .print-container) {
+    color-scheme: light;
+  }
+
+  /* Slightly dim photos and logos in dark mode (zero specificity, so any
+     component-level filter still wins). Photos are never inverted. */
+  :where(:root[data-theme='dark']) :where(img, video):not(:where(.force-light *, .id-card-preview *)) {
+    filter: brightness(0.9);
+  }
+
+  /* In dark mode, communicate elevation with lighter surfaces and crisp borders
+     instead of heavy light-mode drop shadows. */
+  :root[data-theme='dark'] .ios-card,
+  :root[data-theme='dark'] .ios-section {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.03);
+  }
+
+  :root[data-theme='dark'] .floating-pill-surface {
+    background-color: rgb(var(--surface) / 0.92);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 12px 32px -12px rgba(0, 0, 0, 0.6),
+      0 2px 6px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  :root[data-theme='dark'] .dashboard-chart-card {
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  /* Ensure text selection inside textboxes and pages stays high-contrast in dark mode */
+  :root[data-theme='dark'] ::selection,
+  :root[data-theme='dark'] input::selection,
+  :root[data-theme='dark'] textarea::selection {
+    background-color: rgba(91, 155, 245, 0.42);
+    color: #ffffff;
+  }
+
+  :root[data-theme='dark'] :is(.force-light, .id-card-preview, .print-container) ::selection {
+    background-color: rgba(0, 122, 255, 0.22);
+    color: #0f172a;
+  }
+
+  /* Keep .ios-input and native form controls legible when focused or autofilled in dark mode */
+  :root[data-theme='dark'] .ios-input {
+    background-color: rgb(var(--c-slate-50-bg));
+    border-color: rgb(var(--border));
+    color: rgb(var(--text));
+  }
+
+  :root[data-theme='dark'] .ios-input:focus {
+    background-color: rgb(var(--surface-elevated));
+    border-color: rgb(var(--c-systemBlue-line));
+    color: rgb(var(--text));
+  }
+
+  :root[data-theme='dark'] :is(input, textarea, select):not(:where(.force-light, .force-light *, .print-container, .print-container *)) {
+    caret-color: rgb(var(--text));
+  }
+
+  :root[data-theme='dark'] select:not(:where(.force-light, .force-light *, .print-container, .print-container *)) option {
+    background-color: rgb(var(--surface-elevated));
+    color: rgb(var(--text));
+  }
+
+  /* Prevent Chromium autofill from painting a bright light-blue/white fill over light text */
+  :root[data-theme='dark'] :is(input, textarea, select):-webkit-autofill:not(:where(.force-light, .force-light *, .print-container, .print-container *)),
+  :root[data-theme='dark'] :is(input, textarea, select):-webkit-autofill:hover:not(:where(.force-light, .force-light *, .print-container, .print-container *)),
+  :root[data-theme='dark'] :is(input, textarea, select):-webkit-autofill:focus:not(:where(.force-light, .force-light *, .print-container, .print-container *)),
+  :root[data-theme='dark'] :is(input, textarea, select):-webkit-autofill:active:not(:where(.force-light, .force-light *, .print-container, .print-container *)) {
+    -webkit-box-shadow: 0 0 0 1000px rgb(var(--surface-elevated)) inset !important;
+    box-shadow: 0 0 0 1000px rgb(var(--surface-elevated)) inset !important;
+    -webkit-text-fill-color: rgb(var(--text)) !important;
+    caret-color: rgb(var(--text));
+    transition: background-color 99999s ease-in-out 0s;
+  }
+}
+
+/* Atomic Light <-> Dark cross-dissolve via View Transitions API.
+   During the 1-frame theme commit, `.theme-no-transitions` suppresses element-level
+   `transition-colors` so the new snapshot captures 100% finished target colors
+   (preventing thead/border/text desync against GPU-composited backgrounds). */
+.theme-no-transitions,
+.theme-no-transitions *,
+.theme-no-transitions *::before,
+.theme-no-transitions *::after {
+  transition: none !important;
+}
+
+@keyframes theme-crossfade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  animation: none;
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  animation: theme-crossfade-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  z-index: 2;
+}
+
+/* On screen, Chromium's `border-collapse: collapse` can tear/flash collapsed `tr`
+   borders on repaint. Separate cell borders keep every table crisp in both themes
+   while leaving `@media print` tables untouched. */
+@media screen {
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) {
+    border-collapse: separate;
+    border-spacing: 0;
+    border-color: transparent;
+  }
+
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > thead[class*='border-b'],
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > thead > tr[class*='border-b'],
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > tbody[class*='divide-y'] > tr {
+    border-top-width: 0 !important;
+    border-bottom-width: 0 !important;
+  }
+
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > thead[class*='border-b'] > tr > th,
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > thead[class*='border-b'] > tr > td,
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > thead > tr[class*='border-b'] > th,
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > thead > tr[class*='border-b'] > td {
+    border-bottom-width: 1px;
+    border-bottom-style: solid;
+    border-bottom-color: rgb(var(--c-slate-100-line));
+  }
+
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > tbody[class*='divide-y'] > tr + tr > td,
+  table:not(.report-a4-sheet table):not(.force-light table):not(.print-container table) > tbody[class*='divide-y'] > tr + tr > th {
+    border-top-width: 1px;
+    border-top-style: solid;
+    border-top-color: rgb(var(--c-slate-100-line));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
+/* Print always uses the light theme. */
+@media print {
+  html {
+    color-scheme: light;
+  }
+}
+
 @layer base {
   html {
     scrollbar-gutter: stable;
+    scroll-behavior: smooth;
   }
 
   body {
     font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    background-color: #F2F2F7;
-    /* iOS background light */
-    color: #000;
+    background-color: rgb(var(--bg));
+    color: rgb(var(--text));
     letter-spacing: -0.012em;
     scrollbar-gutter: stable;
+  }
+
+  ::selection,
+  input::selection,
+  textarea::selection {
+    background-color: rgba(0, 122, 255, 0.22);
+    color: #0f172a;
   }
 
   img,
@@ -29,8 +311,7 @@
   select:focus,
   textarea:focus {
     outline: none;
-    background-color: #fff !important;
-    border-color: #007aff !important;
+    border-color: rgb(var(--c-systemBlue-line));
     transition:
       border-color var(--motion-fast) var(--ease-out),
       background-color var(--motion-fast) var(--ease-out);
@@ -40,26 +321,26 @@
   input:focus:not(:focus-visible),
   select:focus:not(:focus-visible),
   textarea:focus:not(:focus-visible) {
-    box-shadow: none !important;
+    box-shadow: none;
   }
 
-  /* iOS styled container cards. Solid fill keeps foreground text crisp —
+  /* Standard container cards. Solid fill keeps foreground text crisp —
      a translucent backdrop-filter layer softens glyph edges. */
   .ios-card {
-    @apply bg-white rounded-ios border border-slate-200/70 shadow-ios overflow-hidden text-slate-900;
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-ios overflow-hidden text-slate-900;
   }
 
   .ios-input {
-    @apply bg-systemGray-6 border border-slate-200/70 rounded-ios px-4 py-3 text-slate-800 placeholder-slate-400 font-medium transition-[border-color,background-color] duration-200;
+    @apply bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 text-slate-800 placeholder-slate-400 font-medium transition-[border-color,background-color] duration-200 focus:bg-white focus:border-systemBlue;
   }
 
   /* Press feedback comes from the global button rule in motion.css. */
   .ios-btn-primary {
-    @apply bg-systemBlue text-white rounded-ios px-5 py-3 font-semibold shadow-sm;
+    @apply bg-systemBlue text-white rounded-xl px-5 py-3 font-semibold shadow-sm hover:bg-blue-600;
   }
 
   .ios-btn-secondary {
-    @apply bg-systemGray-6 text-systemBlue rounded-ios px-5 py-3 font-semibold;
+    @apply bg-slate-100 text-systemBlue rounded-xl px-5 py-3 font-semibold hover:bg-slate-200/70;
   }
 
   .ios-page-title {
@@ -67,19 +348,32 @@
   }
 
   .ios-page-subtitle {
-    @apply text-slate-500 font-medium;
+    @apply text-slate-600 font-medium;
   }
 
   .ios-section {
-    @apply bg-white rounded-[2rem] border border-slate-200/80 shadow-ios;
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-ios;
+  }
+
+  /* Floating pill chrome (sidebar dock & top header bar) */
+  .floating-pill-surface {
+    background-color: rgb(var(--surface));
+    border-color: rgb(var(--border));
+    box-shadow: var(--surface-shadow);
+  }
+
+  .dashboard-kpi-card,
+  .dashboard-chart-card,
+  .dashboard-geo-card {
+    box-shadow: var(--surface-shadow);
   }
 
   .ios-btn-success {
-    @apply bg-emerald-600 text-white rounded-ios px-5 py-3 font-semibold shadow-sm hover:bg-emerald-700;
+    @apply bg-emerald-600 text-white rounded-xl px-5 py-3 font-semibold shadow-sm hover:bg-emerald-700;
   }
 
   .ios-btn-danger {
-    @apply bg-rose-600 text-white rounded-ios px-5 py-3 font-semibold shadow-sm hover:bg-rose-700;
+    @apply bg-rose-600 text-white rounded-xl px-5 py-3 font-semibold shadow-sm hover:bg-rose-700;
   }
 }
 
@@ -89,11 +383,11 @@
   }
 
   .ios-table thead tr {
-    @apply bg-slate-50 text-slate-500 uppercase text-[10px] font-bold tracking-[0.2em] border-b border-slate-200;
+    @apply bg-slate-50 text-slate-600 uppercase text-[11px] font-bold tracking-wider border-b border-slate-200;
   }
 
   .ios-table tbody {
-    @apply divide-y divide-slate-200/80;
+    @apply divide-y divide-slate-100;
   }
 
   .ios-table tbody tr {
@@ -122,44 +416,19 @@
 
 .registration-page {
   isolation: isolate;
-  overflow: hidden;
-  background:
-    radial-gradient(circle, rgba(59, 130, 246, 0.42) 1.5px, transparent 1.5px) 96% 8% / 22px 22px no-repeat,
-    radial-gradient(circle, rgba(59, 130, 246, 0.3) 1.5px, transparent 1.5px) 4% 92% / 22px 22px no-repeat,
-    radial-gradient(circle at 8% 12%, rgba(147, 197, 253, 0.35), transparent 28%),
-    radial-gradient(circle at 92% 84%, rgba(125, 211, 252, 0.3), transparent 30%),
-    #f4f9ff;
+  background-color: rgb(var(--bg));
 }
 
-.registration-page::before,
-.registration-page::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  width: min(52vw, 760px);
-  aspect-ratio: 1;
-  border: 26px solid rgba(37, 132, 232, 0.18);
-  border-radius: 50%;
-  pointer-events: none;
+aside nav,
+[class*="overflow-y-auto"],
+[class*="overflow-x-auto"],
+[class*="overflow-auto"] {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
 }
 
-.registration-page::before {
-  top: -34%;
-  left: -24%;
-  transform: rotate(-24deg);
-  box-shadow: 0 0 0 22px rgba(96, 165, 250, 0.11), 0 0 0 52px rgba(191, 219, 254, 0.22);
-}
-
-.registration-page::after {
-  right: -25%;
-  bottom: -38%;
-  transform: rotate(22deg);
-  box-shadow: 0 0 0 22px rgba(96, 165, 250, 0.11), 0 0 0 52px rgba(191, 219, 254, 0.22);
-}
-
-.registration-page>* {
-  position: relative;
-  z-index: 1;
+aside nav {
+  overscroll-behavior-y: contain;
 }
 
 main {
@@ -169,7 +438,7 @@ main {
   contain: layout style;
   scroll-padding-block: 1rem;
   scrollbar-width: thin;
-  scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+  scrollbar-color: rgb(var(--c-slate-500-bg) / 0.45) transparent;
 }
 
 main::-webkit-scrollbar {
@@ -181,14 +450,14 @@ main::-webkit-scrollbar-track {
 }
 
 main::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
+  background: rgb(var(--c-slate-500-bg) / 0.45);
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
 }
 
 main::-webkit-scrollbar-thumb:hover {
-  background: rgba(30, 58, 138, 0.65);
+  background: rgb(var(--c-brand-navy-line) / 0.65);
   background-clip: padding-box;
 }
 
@@ -268,17 +537,17 @@ main::-webkit-scrollbar-thumb:hover {
 }
 
 .id-modal-content {
-  background: #e9eef5;
+  background: rgb(var(--c-slate-100-bg));
 }
 
 .id-modal-photo-panel {
-  background: linear-gradient(180deg, #f8fafc 0%, #eef3f8 100%);
-  border-right: 1px solid #d5deea;
+  background: linear-gradient(180deg, rgb(var(--c-slate-50-bg)) 0%, rgb(var(--c-slate-100-bg)) 100%);
+  border-right: 1px solid rgb(var(--c-slate-200-line));
   box-shadow: 10px 0 24px -24px rgba(15, 23, 42, 0.8);
 }
 
 .id-modal-preview-panel {
-  background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f1f5f9 58%, #e5ebf2 100%);
+  background: radial-gradient(circle at 50% 35%, rgb(var(--c-white-bg)) 0%, rgb(var(--c-slate-100-bg)) 58%, rgb(var(--c-slate-200-bg)) 100%);
 }
 
 .id-camera-preview {
@@ -290,6 +559,6 @@ main::-webkit-scrollbar-thumb:hover {
 @media (max-width: 1023px) {
   .id-modal-photo-panel {
     border-right: 0;
-    border-bottom: 1px solid #d5deea;
+    border-bottom: 1px solid rgb(var(--c-slate-200-line));
   }
 }

@@ -1,0 +1,210 @@
+/* ==========================================================================
+ * Isolated Facebook-style Toast Motion Stylesheet
+ *
+ * Scope guard:
+ * - Every keyframe and class is prefixed with `toast-` and scoped inside
+ *   `[data-toast-root]`.
+ * - Animates ONLY `transform` and `opacity` (no height, margin, top/left,
+ *   blur, backdrop-filter, or box-shadow animations).
+ * - `will-change: transform, opacity` is applied ONLY while actively animating.
+ * - `prefers-reduced-motion: reduce` disables slide, stacking glide, icon pop,
+ *   and spinner rotation, leaving at most a 100ms opacity fade and static bar.
+ * - `[data-toast-animate="false"]` restores fully instant toasts.
+ * ========================================================================== */
+
+@keyframes toast-enter-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes toast-exit-left {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-12px, 0, 0);
+  }
+}
+
+@keyframes toast-enter-bottom {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes toast-exit-bottom {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+@keyframes toast-fade-in-reduced {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes toast-fade-out-reduced {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes toast-progress-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes toast-icon-pop {
+  from {
+    transform: scale3d(0.8, 0.8, 1);
+  }
+  to {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes toast-spinner-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Stacking slot wrapper: FLIP glide applies `transform` only via JS during moves */
+[data-toast-root] .toast-slot {
+  width: 100%;
+}
+
+/* Enter: desktop slides from left (-16px -> 0), 200ms ease-out */
+[data-toast-root][data-toast-animate='true'] .toast-card--entering {
+  will-change: transform, opacity;
+  animation-name: toast-enter-left;
+  animation-duration: var(--toast-enter-ms, 200ms);
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+/* Exit: desktop fades out and slides slightly left, 150ms ease-in */
+[data-toast-root][data-toast-animate='true'] .toast-card--exiting {
+  will-change: transform, opacity;
+  pointer-events: none;
+  animation-name: toast-exit-left;
+  animation-duration: var(--toast-exit-ms, 150ms);
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+
+/* Mobile (< 640px): slide up from bottom on enter, slide slightly down on exit */
+@media (max-width: 639px) {
+  [data-toast-root][data-toast-animate='true'] .toast-card--entering {
+    animation-name: toast-enter-bottom;
+  }
+
+  [data-toast-root][data-toast-animate='true'] .toast-card--exiting {
+    animation-name: toast-exit-bottom;
+  }
+}
+
+/* Thin 3px bottom progress bar: linear scaleX(1 -> 0) */
+[data-toast-root] .toast-progress-track {
+  height: 3px;
+  width: 100%;
+  overflow: hidden;
+}
+
+[data-toast-root] .toast-progress-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+}
+
+[data-toast-root][data-toast-animate='true'] .toast-progress-bar {
+  will-change: transform;
+  animation-name: toast-progress-shrink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+/* Icon feedback: success pops in once (0.8 -> 1, 150ms); loading rotates (800ms linear infinite) */
+[data-toast-root][data-toast-animate='true'] .toast-icon-success {
+  animation: toast-icon-pop 150ms ease-out both;
+}
+
+[data-toast-root][data-toast-animate='true'] .toast-icon-spinner {
+  animation: toast-spinner-rotate 800ms linear infinite;
+}
+
+/* Instant mode when ANIMATE = false */
+[data-toast-root][data-toast-animate='false'] .toast-slot,
+[data-toast-root][data-toast-animate='false'] .toast-card,
+[data-toast-root][data-toast-animate='false'] .toast-progress-bar,
+[data-toast-root][data-toast-animate='false'] .toast-icon-success,
+[data-toast-root][data-toast-animate='false'] .toast-icon-spinner {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+
+/* Accessibility: reduced motion disables slide, glide, pop, and spinner rotation;
+   keeps at most a 100ms opacity fade and a static progress bar. */
+@media (prefers-reduced-motion: reduce) {
+  [data-toast-root][data-toast-animate='true'] .toast-card--entering {
+    will-change: opacity;
+    animation-name: toast-fade-in-reduced !important;
+    animation-duration: 100ms !important;
+    animation-timing-function: linear !important;
+    animation-fill-mode: both !important;
+  }
+
+  [data-toast-root][data-toast-animate='true'] .toast-card--exiting {
+    will-change: opacity;
+    animation-name: toast-fade-out-reduced !important;
+    animation-duration: 100ms !important;
+    animation-timing-function: linear !important;
+    animation-fill-mode: forwards !important;
+  }
+
+  [data-toast-root] .toast-slot {
+    transition: none !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+
+  [data-toast-root] .toast-icon-success,
+  [data-toast-root] .toast-icon-spinner,
+  [data-toast-root] .toast-progress-bar {
+    animation: none !important;
+    will-change: auto !important;
+  }
+}

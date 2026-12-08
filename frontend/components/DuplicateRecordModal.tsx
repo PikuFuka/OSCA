@@ -119,7 +119,7 @@ const DuplicateRecordModal: React.FC<DuplicateRecordModalProps> = ({
         closeOnBackdrop={!busy}
         ariaLabel="Duplicate record detected"
         backdropClassName="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/60"
-        panelClassName="bg-white rounded-[28px] w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200/60 shadow-[0_30px_90px_-20px_rgba(15,23,42,0.4)]"
+        panelClassName="bg-surface rounded-[28px] w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden border border-line shadow-xl"
       >
         {duplicateData && (
           <>
@@ -249,7 +249,7 @@ const DuplicateRecordModal: React.FC<DuplicateRecordModalProps> = ({
                     className="px-5 py-2.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50"
                   >
                     {isMerging ? (
-                      <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full" />
+                      <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-[#ffffff]/40 border-t-[#ffffff] rounded-full" />
                     ) : (
                       <CheckCircle2 size={14} />
                     )}
@@ -264,7 +264,7 @@ const DuplicateRecordModal: React.FC<DuplicateRecordModalProps> = ({
                     className="px-6 py-2.5 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50"
                   >
                     {isDeleting ? (
-                      <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full" />
+                      <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-[#ffffff]/40 border-t-[#ffffff] rounded-full" />
                     ) : (
                       <Trash2 size={14} />
                     )}

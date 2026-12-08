@@ -279,7 +279,7 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
         <div className="flex justify-end">
           <button
             onClick={() => setIsCreateOpen(true)}
-            className="bg-[#0F172A] hover:bg-black text-white px-5 py-2.5 rounded-xl font-bold text-[13px] flex items-center gap-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200"
+            className="bg-slate-900 hover:bg-slate-800 dark:bg-primary dark:hover:bg-primary-hover text-white px-5 py-2.5 rounded-xl font-bold text-[13px] flex items-center gap-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-200"
           >
             <Plus size={16} strokeWidth={2.5} />
             Create New Staff
@@ -300,13 +300,13 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
                   key={tab.id}
                   onClick={() => { setActiveTab(tab.id as any); setPage(1); }}
                   className={`px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-[background-color,border-color,color,box-shadow] duration-200 text-[11px] font-bold uppercase tracking-widest whitespace-nowrap border shrink-0 ${isActive
-                    ? 'bg-[#0F172A] border-[#0F172A] text-white shadow-sm'
-                    : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700'
+                    ? 'bg-slate-900 border-slate-900 dark:bg-primary dark:border-primary text-white shadow-sm'
+                    : 'bg-surface border-line text-muted hover:border-slate-300 hover:text-fg'
                     }`}
                 >
                   <Icon size={13} strokeWidth={2.5} className={isActive ? 'text-white' : 'text-slate-400'} />
                   {tab.label}
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${isActive ? 'bg-[#ffffff]/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
                     {tab.count}
                   </span>
                 </button>
@@ -314,7 +314,7 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
             })}
           </div>
           <div className="relative group w-full lg:w-[300px] lg:ml-auto shrink-0">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F172A] transition-colors pointer-events-none">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-fg transition-colors pointer-events-none">
               <Search size={14} strokeWidth={2.5} />
             </div>
             <input
@@ -359,7 +359,7 @@ const Account: React.FC<AccountProps> = ({ currentUser, notify }) => {
                             <span className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${acc.status === 'Active' ? 'bg-emerald-500' : acc.status === 'Pending' ? 'bg-amber-500' : 'bg-slate-400'}`} />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[13px] font-bold text-slate-900 leading-tight truncate uppercase group-hover:text-[#0F172A] transition-colors">{acc.name || 'Unknown'}</p>
+                            <p className="text-[13px] font-bold text-fg leading-tight truncate uppercase group-hover:text-primary transition-colors">{acc.name || 'Unknown'}</p>
                             <p className="text-[11px] font-medium text-slate-400 tracking-wide truncate">{acc.email || 'No email'}</p>
                           </div>
                         </div>

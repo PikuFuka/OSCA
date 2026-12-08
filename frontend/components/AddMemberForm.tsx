@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   User, Save, MapPin, FileText, 
-  ArrowRight, ArrowLeft, CheckCircle,
+  ArrowRight, ArrowLeft, Check, CheckCircle,
   Calendar, Phone, Home, CreditCard,
   UserPlus, UserCheck, HeartPulse, FileCheck, AlertCircle,
   SearchCheck, Users, Plus, Trash2, GraduationCap, Briefcase, Banknote,
@@ -18,7 +18,7 @@ import Skeleton from './Skeleton';
 import { FormSkeleton } from './skeletons';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
 import { DRAFT_KEY_PREFIX } from '../utils/draftStorage';
-import { Collapse } from '../motion';
+import { emitValidationToast, ValidationFieldError } from '../utils/toastBus';
 
 interface FormProps {
   onSuccess: () => void;
@@ -82,7 +82,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
   const [mode, setMode] = useState<ApplicationMode>('selection');
   const [applicantType, setApplicantType] = useState<ApplicantType>('new');
   const [step, setStep] = useState(1);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isMatchFound, setIsMatchFound] = useState(false);
   const [loading, setLoading] = useState(false);
   const [initLoading, setInitLoading] = useState(false);
@@ -121,7 +121,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
     clearCurrentDraft();
     resetFormForNewApplicant();
     setStep(1);
-    setErrors([]);
+    setFieldErrors({});
     setIsMatchFound(false);
     if (!isPublicUser && !isSeniorRole) {
       setMode('selection');
@@ -289,7 +289,17 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
   });
 
 
+  const clearFieldError = (field: string) => {
+    setFieldErrors(prev => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const setUppercaseFormField = (field: UppercaseFormField, value: string) => {
+    clearFieldError(field);
     setFormData(prev => ({
       ...prev,
       [field]: normalizeUppercaseValue(value)
@@ -534,7 +544,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
     setApplicantType(type);
     setMode('form');
     setStep(1);
-    setErrors([]);
+    setFieldErrors({});
     if (type === 'new') {
       resetFormForNewApplicant();
     } else {
@@ -587,26 +597,62 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
     }
   };
 
-  const validateStep = (currentStep: number): string[] => {
+  const validateStep = (
+    currentStep: number
+  ): { messages: string[]; items: ValidationFieldError[]; fieldMap: Record<string, string> } => {
     const newErrors: string[] = [];
+    const items: ValidationFieldError[] = [];
+    const fieldMap: Record<string, string> = {};
+
+    const addFieldError = (key: string, fieldId: string, label: string, message: string) => {
+      newErrors.push(message);
+      if (!fieldMap[key]) {
+        fieldMap[key] = message;
+        items.push({ fieldId, label, message });
+      }
+    };
+
     if (currentStep === 1) {
-      if (applicantType === 'existing' && !formData.oscaId.trim()) newErrors.push("OSCA ID is required");
-      if (!formData.lastName.trim()) newErrors.push("Last Name is required");
-      if (!formData.firstName.trim()) newErrors.push("First Name is required");
+      if (applicantType === 'existing' && !formData.oscaId.trim()) {
+        addFieldError('oscaId', 'staff-reg-osca-id', 'OSCA ID', 'OSCA ID is required');
+      }
+      if (!formData.lastName.trim()) {
+        addFieldError('lastName', 'staff-reg-last-name', 'Last Name', 'Last Name is required');
+      }
+      if (!formData.firstName.trim()) {
+        addFieldError('firstName', 'staff-reg-first-name', 'First Name', 'First Name is required');
+      }
       if (!formData.dateOfBirth) {
-        newErrors.push("Date of Birth is required");
+        addFieldError('dateOfBirth', 'staff-reg-dob', 'Date of Birth', 'Date of Birth is required');
       } else {
         const birthDate = new Date(formData.dateOfBirth);
         const today = new Date();
         let computedAge = today.getFullYear() - birthDate.getFullYear();
         const monthDiff = today.getMonth() - birthDate.getMonth();
         if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) computedAge--;
-        if (computedAge < 60) newErrors.push("Applicant must be at least 60 years old to register");
+        if (computedAge < 60) {
+          addFieldError(
+            'dateOfBirth',
+            'staff-reg-dob',
+            'Date of Birth',
+            'Applicant must be at least 60 years old to register'
+          );
+        }
       }
     } else if (currentStep === 2) {
-      if (!formData.streetAddress.trim()) newErrors.push("Street Address is required");
-      if (!formData.contactNumber.trim()) newErrors.push("Contact Number is required");
-      else if (formData.contactNumber.replace(/\D/g, '').length !== 11) newErrors.push("Contact Number must be exactly 11 digits");
+      if (!formData.streetAddress.trim()) {
+        addFieldError('streetAddress', 'staff-reg-street', 'Street Address', 'Street Address is required');
+      }
+      if (!formData.contactNumber.trim()) {
+        addFieldError('contactNumber', 'staff-reg-contact', 'Phone Number', 'Phone Number is required');
+      } else if (formData.contactNumber.replace(/\D/g, '').length !== 11) {
+        addFieldError(
+          'contactNumber',
+          'staff-reg-contact',
+          'Phone Number',
+          'Contact Number must be exactly 11 digits'
+        );
+      }
     } else if (currentStep === 3) {
       // Step 3 (Family) - No mandatory validation, user can proceed if living alone.
     } else if (currentStep === 4) {
@@ -614,31 +660,48 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
       // Password validation for new applicants
       if (applicantType === 'new') {
         if (!formData.password.trim()) {
-          newErrors.push("Password is required");
+          addFieldError('password', 'staff-reg-password', 'Password', 'Password is required');
         } else {
-          if (formData.password.length < 8) newErrors.push("Password must be at least 8 characters");
-          if (!/[0-9]/.test(formData.password)) newErrors.push("Password must contain at least one number");
-          if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(formData.password)) newErrors.push("Password must contain at least one special character");
+          if (formData.password.length < 8) {
+            addFieldError('password', 'staff-reg-password', 'Password', 'Password must be at least 8 characters');
+          }
+          if (!/[0-9]/.test(formData.password)) {
+            addFieldError('password', 'staff-reg-password', 'Password', 'Password must contain at least one number');
+          }
+          if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(formData.password)) {
+            addFieldError(
+              'password',
+              'staff-reg-password',
+              'Password',
+              'Password must contain at least one special character'
+            );
+          }
         }
-        if (!formData.confirmPassword.trim()) newErrors.push("Please confirm your password");
-        else if (formData.password !== formData.confirmPassword) newErrors.push("Passwords do not match");
+        if (!formData.confirmPassword.trim()) {
+          addFieldError(
+            'confirmPassword',
+            'staff-reg-confirm-password',
+            'Confirm Password',
+            'Please confirm your password'
+          );
+        } else if (formData.password !== formData.confirmPassword) {
+          addFieldError('confirmPassword', 'staff-reg-confirm-password', 'Confirm Password', 'Passwords do not match');
+        }
       }
     }
-    setErrors(newErrors);
-    return newErrors;
+    setFieldErrors(fieldMap);
+    return { messages: newErrors, items, fieldMap };
   };
 
   const handleNextStep = (e?: React.MouseEvent) => {
     if (e) e.preventDefault(); 
-    const newErrors = validateStep(step);
-    if (newErrors.length === 0) {
+    const { messages, items } = validateStep(step);
+    if (messages.length === 0) {
       setStep(prev => Math.min(prev + 1, 5));
-      setErrors([]);
+      setFieldErrors({});
       window.scrollTo(0, 0);
     } else {
-      const summary = newErrors.slice(0, 3).join(' • ');
-      notify(`Please fix the following: ${summary}${newErrors.length > 3 ? ' ...' : ''}`, "error");
-      window.scrollTo(0, 0);
+      emitValidationToast(items);
     }
   };
 
@@ -648,7 +711,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
       onCancel();
     } else {
       setStep(prev => Math.max(prev - 1, 1));
-      setErrors([]);
+      setFieldErrors({});
       window.scrollTo(0, 0);
     }
   };
@@ -752,7 +815,7 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
         : 'polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%, 16px 50%)' }}
     >
       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black ${
-        isActive ? 'bg-white/15 text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-slate-400'
+        isActive ? 'bg-[#ffffff]/15 text-white' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-surface text-slate-400'
       }`}>
         {isCompleted ? <CheckCircle size={17} /> : num}
       </span>
@@ -798,88 +861,174 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
     </div>
   );
 
+  const getApplicantInitials = (name?: string) => {
+    const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'S';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  };
+
   if (mode === 'selection') {
     return (
-      <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-300 pb-12">
-        
-        {/* Registration Gateway Hero */}
-        <div className="text-center space-y-3 mb-8 pt-4">
-          <h2 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Registration Gateway</h2>
-          <p className="text-slate-500 font-medium max-w-lg mx-auto">
-            Choose a category to begin the registration process.
-          </p>
-          
-          {/* Workflow Indicator */}
-          <div className="flex items-center justify-center gap-2 sm:gap-4 mt-6 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-             <span className="text-systemBlue">Select Type</span>
-             <ArrowRight size={14} className="text-slate-300" />
-             <span>Complete Form</span>
-             <ArrowRight size={14} className="text-slate-300" />
-             <span>Verification</span>
-             <ArrowRight size={14} className="text-slate-300" />
-             <span>Approval</span>
-             <ArrowRight size={14} className="text-slate-300" />
-             <span>OSCA ID</span>
-          </div>
-        </div>
+      <div className="w-full space-y-5 animate-in fade-in duration-300 pb-12">
 
-        {/* Premium Application Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 stagger-sequence">
-          <button 
-            onClick={() => handleStart('new')} 
-            className="motion-lift group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-systemBlue transition-colors duration-base ease-out text-left shadow-sm flex flex-col h-full"
+        {/* Primary Registration Actions */}
+        <section aria-label="Registration options" className="grid grid-cols-1 lg:grid-cols-2 gap-4 stagger-sequence">
+          <button
+            type="button"
+            onClick={() => handleStart('new')}
+            className="motion-lift group relative overflow-hidden bg-surface p-6 sm:p-7 min-h-[204px] rounded-2xl border border-systemBlue/25 hover:border-systemBlue/60 transition-[border-color,background-color] duration-base ease-out text-left flex flex-col justify-between"
           >
-            <div className="w-10 h-10 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center mb-5 group-hover:bg-blue-50 group-hover:text-systemBlue transition-colors border border-slate-100 group-hover:border-blue-100">
-              <UserPlus size={18} />
-            </div>
-            <h3 className="text-xl font-black text-slate-900 mb-2 group-hover:text-systemBlue transition-colors">New Applicant</h3>
-            <p className="text-slate-500 text-sm font-medium leading-relaxed mb-6 flex-grow">
-              For senior citizens applying for their official OSCA ID for the first time.
-            </p>
-            <div className="inline-flex items-center gap-2 text-sm font-bold text-systemBlue group-hover:text-blue-700 mt-auto">
-               Start New Registration <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
-            </div>
-          </button>
+            {/* Subtle directional ambient tint */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-85 group-hover:opacity-100 transition-opacity duration-base"
+              style={{
+                backgroundImage:
+                  'radial-gradient(ellipse 72% 85% at 100% 0%, rgb(var(--c-systemBlue-bg) / 0.14), transparent 68%)',
+              }}
+            />
 
-          <button 
-            onClick={() => handleStart('existing')} 
-            className="motion-lift group relative bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 hover:border-emerald-500 transition-colors duration-base ease-out text-left shadow-sm flex flex-col h-full"
-          >
-            <div className="w-10 h-10 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center mb-5 group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors border border-slate-100 group-hover:border-emerald-100">
-              <UserCheck size={18} />
-            </div>
-            <h3 className="text-xl font-black text-slate-900 mb-2 group-hover:text-emerald-700 transition-colors">Existing Applicant</h3>
-            <p className="text-slate-500 text-sm font-medium leading-relaxed mb-6 flex-grow">
-              For seniors who already have an OSCA record and require updates or replacements.
-            </p>
-            <div className="inline-flex items-center gap-2 text-sm font-bold text-emerald-600 group-hover:text-emerald-700 mt-auto">
-               Look up Member <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
-            </div>
-          </button>
-        </div>
-
-        {/* Recently Created Accounts Section (Live Activity Panel) */}
-        {!isPublicUser && (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-300 delay-200 mt-12">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-slate-100 text-slate-500 rounded-lg border border-slate-200">
-                  <Clock size={16} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Recent Registrations</h3>
-                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mt-0.5">Live monitoring of system entries</p>
+            {/* Minimal OSCA ID card visual */}
+            <div
+              aria-hidden="true"
+              className="hidden sm:flex pointer-events-none absolute right-6 top-1/2 -translate-y-1/2 items-center justify-center"
+            >
+              <div className="relative w-[144px] h-[94px]">
+                <div className="absolute inset-0 translate-x-1.5 translate-y-1.5 rotate-3 rounded-xl border border-systemBlue/15 bg-systemBlue/5 transition-transform duration-base ease-out group-hover:translate-x-2 group-hover:translate-y-2 group-hover:rotate-6" />
+                <div className="relative w-full h-full rounded-xl bg-canvas/90 dark:bg-surface-elevated border border-line p-3 flex flex-col justify-between shadow-sm transition-transform duration-base ease-out group-hover:-translate-y-1 group-hover:-rotate-1">
+                  <div className="flex items-center justify-between">
+                    <span className="h-1.5 w-12 rounded-full bg-systemBlue/65" />
+                    <span className="w-5 h-5 rounded-full bg-systemBlue text-white flex items-center justify-center">
+                      <Plus size={11} strokeWidth={3} />
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-systemBlue/10 border border-systemBlue/20 shrink-0" />
+                    <div className="space-y-1.5 flex-1">
+                      <div className="h-1.5 w-full rounded-full bg-slate-300/80 dark:bg-slate-600/80" />
+                      <div className="h-1.5 w-2/3 rounded-full bg-slate-200/80 dark:bg-slate-700/70" />
+                    </div>
+                  </div>
+                  <div className="h-1 w-full rounded-full bg-slate-200/70 dark:bg-slate-700/50" />
                 </div>
               </div>
-              <button 
+            </div>
+
+            <div className="relative z-10 flex flex-col justify-between flex-1 sm:max-w-[calc(100%-164px)] gap-5">
+              <div className="space-y-3.5">
+                <div className="w-11 h-11 rounded-xl bg-systemBlue/10 text-primary border border-systemBlue/25 flex items-center justify-center shrink-0">
+                  <UserPlus size={20} strokeWidth={2.2} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-fg tracking-tight">
+                    New Applicant
+                  </h2>
+                  <p className="text-[13px] text-muted mt-1 leading-relaxed">
+                    Register a senior citizen applying for their first official OSCA ID.
+                  </p>
+                </div>
+              </div>
+
+              <span className="inline-flex items-center gap-2 self-start h-9 px-4 rounded-full bg-systemBlue group-hover:bg-primary-hover text-white text-[13px] font-semibold transition-colors">
+                Start Registration
+                <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleStart('existing')}
+            className="motion-lift group relative overflow-hidden bg-surface p-6 sm:p-7 min-h-[204px] rounded-2xl border border-line hover:border-emerald-500/55 transition-[border-color,background-color] duration-base ease-out text-left flex flex-col justify-between"
+          >
+            {/* Subtle directional ambient tint */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-80 group-hover:opacity-100 transition-opacity duration-base"
+              style={{
+                backgroundImage:
+                  'radial-gradient(ellipse 72% 85% at 100% 0%, rgb(var(--c-emerald-500-bg) / 0.12), transparent 68%)',
+              }}
+            />
+
+            {/* Minimal verified record visual */}
+            <div
+              aria-hidden="true"
+              className="hidden sm:flex pointer-events-none absolute right-6 top-1/2 -translate-y-1/2 items-center justify-center"
+            >
+              <div className="relative w-[144px] h-[94px]">
+                <div className="absolute inset-0 translate-x-1.5 translate-y-1.5 -rotate-3 rounded-xl border border-emerald-500/15 bg-emerald-500/5 transition-transform duration-base ease-out group-hover:translate-x-2 group-hover:translate-y-2 group-hover:-rotate-6" />
+                <div className="relative w-full h-full rounded-xl bg-canvas/90 dark:bg-surface-elevated border border-line p-3 flex flex-col justify-between shadow-sm transition-transform duration-base ease-out group-hover:-translate-y-1 group-hover:rotate-1">
+                  <div className="flex items-center justify-between">
+                    <span className="h-1.5 w-12 rounded-full bg-emerald-500/65" />
+                    <span className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                      <Check size={11} strokeWidth={3} />
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 shrink-0" />
+                    <div className="space-y-1.5 flex-1">
+                      <div className="h-1.5 w-full rounded-full bg-slate-300/80 dark:bg-slate-600/80" />
+                      <div className="h-1.5 w-3/4 rounded-full bg-slate-200/80 dark:bg-slate-700/70" />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-1.5 w-10 rounded-full bg-emerald-500/35" />
+                    <span className="h-1.5 w-6 rounded-full bg-slate-200/80 dark:bg-slate-700/60" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="relative z-10 flex flex-col justify-between flex-1 sm:max-w-[calc(100%-164px)] gap-5">
+              <div className="space-y-3.5">
+                <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center shrink-0">
+                  <UserCheck size={20} strokeWidth={2.2} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-fg tracking-tight">
+                    Existing Applicant
+                  </h2>
+                  <p className="text-[13px] text-muted mt-1 leading-relaxed">
+                    Update records or issue a replacement ID for an existing member.
+                  </p>
+                </div>
+              </div>
+
+              <span className="inline-flex items-center gap-2 self-start h-9 px-4 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 text-[13px] font-semibold transition-colors">
+                Update Record
+                <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </div>
+          </button>
+        </section>
+
+        {/* Recent Registrations */}
+        {!isPublicUser && (
+          <section aria-labelledby="recent-registrations-title" className="bg-surface rounded-2xl border border-line overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-line/70 flex items-center justify-between gap-3">
+              <div className="flex items-baseline gap-2">
+                <h2 id="recent-registrations-title" className="text-[14px] font-semibold text-fg tracking-tight">
+                  Recent Registrations
+                </h2>
+                {!loadingRecent && recentSeniors.length > 0 && (
+                  <span className="text-xs font-medium text-muted tabular-nums">
+                    {recentSeniors.length}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
                 onClick={fetchRecentSeniors}
-                className="p-2 text-slate-400 hover:text-systemBlue hover:bg-slate-100 rounded-lg transition-colors"
-                title="Refresh List"
+                aria-label="Refresh recent registrations"
+                title="Refresh list"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-muted hover:text-fg hover:bg-slate-100/80 dark:hover:bg-surface-elevated transition-colors"
               >
-                <RefreshCw size={16} className={loadingRecent ? 'animate-spin' : ''} />
+                <RefreshCw size={14.5} className={loadingRecent ? 'animate-spin' : ''} />
               </button>
             </div>
-            
+
             <div className="overflow-x-auto overflow-y-hidden no-scrollbar">
               <TransitionWrapper
                 isLoading={loadingRecent}
@@ -887,32 +1036,32 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                 subtleRise
                 skeleton={
                   <table className="w-full text-left border-collapse">
-                    <thead className="bg-slate-50/50 border-b border-slate-100">
+                    <thead className="bg-slate-50/40 dark:bg-canvas/30 border-b border-line/70">
                       <tr>
-                        <th className="px-6 py-3 text-xs font-semibold text-slate-500 w-1/3">Applicant Name</th>
-                        <th className="px-6 py-3 text-xs font-semibold text-slate-500">Barangay</th>
-                        <th className="px-6 py-3 text-xs font-semibold text-slate-500 text-center">Status</th>
-                        <th className="px-6 py-3 text-xs font-semibold text-slate-500 text-right">Date Created</th>
+                        <th className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted w-2/5">Applicant</th>
+                        <th className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Barangay</th>
+                        <th className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted text-center">Status</th>
+                        <th className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted text-right">Date Created</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-line/60">
                       {[...Array(5)].map((_, i) => (
                         <tr key={`recent-skel-${i}`}>
-                          <td className="px-6 py-4">
+                          <td className="px-5 py-3">
                             <div className="flex items-center gap-3">
-                              <Skeleton.Rect className="w-8 h-8 rounded-lg shrink-0" />
+                              <Skeleton.Circle className="w-8 h-8 shrink-0" />
                               <Skeleton.Text className="w-36 h-3.5" />
                             </div>
                           </td>
-                          <td className="px-6 py-4">
+                          <td className="px-5 py-3">
                             <Skeleton.Text className="w-24 h-3" />
                           </td>
-                          <td className="px-6 py-4">
+                          <td className="px-5 py-3">
                             <div className="flex justify-center">
-                              <Skeleton.Rect className="w-16 h-5 rounded-md" />
+                              <Skeleton.Rect className="w-16 h-5 rounded-full" />
                             </div>
                           </td>
-                          <td className="px-6 py-4">
+                          <td className="px-5 py-3">
                             <div className="flex justify-end">
                               <Skeleton.Text className="w-20 h-3" />
                             </div>
@@ -923,66 +1072,85 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                   </table>
                 }
               >
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-slate-50/50 border-b border-slate-100">
-                  <tr>
-                    <th className="px-6 py-3 text-xs font-semibold text-slate-500 w-1/3">Applicant Name</th>
-                    <th className="px-6 py-3 text-xs font-semibold text-slate-500">Barangay</th>
-                    <th className="px-6 py-3 text-xs font-semibold text-slate-500 text-center">Status</th>
-                    <th className="px-6 py-3 text-xs font-semibold text-slate-500 text-right">Date Created</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 stagger-sequence">
-                  {recentSeniors.length > 0 ? (
-                    recentSeniors.map((senior) => (
-                      <tr key={senior.id} className="group hover:bg-slate-50/80 transition-colors">
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center text-[10px] font-bold border border-slate-200 overflow-hidden shrink-0">
-                              {senior.idPhoto ? (
-                                <ProfilePhoto
-                                  src={senior.idPhoto}
-                                  name={senior.name}
-                                  fallback={<>{senior.name?.split(' ').map((n: string) => n[0]).join('')}</>}
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-slate-50/40 dark:bg-canvas/30 border-b border-line/70">
+                    <tr>
+                      <th className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted w-2/5">Applicant</th>
+                      <th className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Barangay</th>
+                      <th className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted text-center">Status</th>
+                      <th className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted text-right">Date Created</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line/60 stagger-sequence">
+                    {recentSeniors.length > 0 ? (
+                      recentSeniors.map((senior) => {
+                        const initials = getApplicantInitials(senior.name);
+                        const isActive = senior.status === 'Active';
+                        const isPending = senior.status === 'Pending';
+                        return (
+                          <tr key={senior.id} className="group hover:bg-slate-50/70 dark:hover:bg-surface-elevated/40 transition-colors">
+                            <td className="px-5 py-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-surface-elevated text-muted flex items-center justify-center text-[11px] font-semibold border border-line/80 overflow-hidden shrink-0">
+                                  {senior.idPhoto ? (
+                                    <ProfilePhoto
+                                      src={senior.idPhoto}
+                                      name={senior.name}
+                                      fallback={<span aria-hidden="true">{initials}</span>}
+                                    />
+                                  ) : (
+                                    <span aria-hidden="true">{initials}</span>
+                                  )}
+                                </div>
+                                <span className="text-[13px] font-semibold text-fg group-hover:text-primary transition-colors truncate">
+                                  {senior.name}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-5 py-3 text-xs font-medium text-muted whitespace-nowrap">
+                              Brgy. {senior.barangay}
+                            </td>
+                            <td className="px-5 py-3 text-center">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                                  isActive
+                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                                    : isPending
+                                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                                    : 'bg-slate-100 dark:bg-surface-elevated text-muted border-line'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    isActive ? 'bg-emerald-500' : isPending ? 'bg-amber-500' : 'bg-slate-400'
+                                  }`}
                                 />
-                              ) : (
-                                senior.name?.split(' ').map((n: string) => n[0]).join('')
-                              )}
-                            </div>
-                            <span className="text-sm font-bold text-slate-900 group-hover:text-systemBlue transition-colors truncate">{senior.name}</span>
+                                {senior.status}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3 text-right text-xs font-medium text-muted tabular-nums whitespace-nowrap">
+                              {senior.joinedDate}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={4} className="px-5 py-12 text-center">
+                          <div className="flex flex-col items-center justify-center gap-1.5">
+                            <Inbox size={26} className="text-slate-300 dark:text-slate-600" strokeWidth={1.6} />
+                            <p className="text-sm font-medium text-fg mt-1">No recent registrations.</p>
+                            <p className="text-xs text-muted">New entries will appear here automatically.</p>
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-xs font-semibold text-slate-500">Brgy. {senior.barangay}</td>
-                        <td className="px-6 py-4 text-center">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${
-                            senior.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200/50' : 
-                            senior.status === 'Pending' ? 'bg-amber-50 text-amber-700 border-amber-200/50' : 
-                            'bg-slate-50 text-slate-600 border-slate-200'
-                          }`}>
-                            {senior.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-right text-[10px] font-bold text-slate-400">
-                          {senior.joinedDate}
-                        </td>
                       </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={4} className="px-6 py-16 text-center">
-                         <div className="flex flex-col items-center justify-center gap-2">
-                           <Inbox size={32} className="text-slate-300" strokeWidth={1.5} />
-                           <p className="text-sm font-semibold text-slate-600 mt-2">No recent registrations.</p>
-                           <p className="text-xs text-slate-400">Create the first registration using the options above.</p>
-                         </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                    )}
+                  </tbody>
+                </table>
               </TransitionWrapper>
             </div>
-          </div>
+          </section>
         )}
       </div>
     );
@@ -1034,34 +1202,6 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
         </div>
       </div>
 
-      <Collapse open={errors.length > 0} className="mx-auto w-[min(980px,94vw)] max-w-full">
-        <div
-          role="alert"
-          className="mb-2 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3.5 text-rose-800 shadow-sm flex items-start justify-between gap-3"
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            <AlertCircle size={17} className="text-rose-600 shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-rose-700">
-                Please review step {step}
-              </p>
-              <ul className="mt-1 space-y-0.5 text-xs font-semibold text-rose-600 list-disc pl-4">
-                {errors.map((err, i) => (
-                  <li key={i}>{err}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setErrors([])}
-            className="text-[11px] font-bold text-rose-500 hover:text-rose-800 px-2 py-1 rounded-lg hover:bg-rose-100/70 shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
-      </Collapse>
-
       <form onSubmit={handleSubmit} className="w-full" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove}>
         <div style={getTrackStyle()}>
           
@@ -1083,17 +1223,32 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               {/* Fields ... (Rest of Step 1 form structure) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {(applicantType === 'existing' || isSeniorRole) ? (
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 relative">
-                  <label className="text-xs font-semibold text-slate-600 mb-1.5 block">OSCA ID Number</label>
+                <div className={`p-4 rounded-xl border relative ${fieldErrors.oscaId ? 'bg-rose-50/40 border-rose-500 ring-2 ring-rose-100' : 'bg-slate-50 border-slate-200'}`}>
+                  <label htmlFor="staff-reg-osca-id" className="text-xs font-semibold text-slate-600 mb-1.5 block">OSCA ID Number</label>
                   <div className="flex items-center gap-3">
-                    <input type="text" readOnly={isSeniorRole} disabled={isSeniorRole}
+                    <input
+                      id="staff-reg-osca-id"
+                      type="text"
+                      readOnly={isSeniorRole}
+                      disabled={isSeniorRole}
+                      aria-invalid={Boolean(fieldErrors.oscaId)}
+                      aria-describedby={fieldErrors.oscaId ? 'staff-reg-osca-id-error' : undefined}
                       className={`w-full text-2xl font-bold tracking-widest bg-transparent border-none outline-none ${isSeniorRole ? 'text-blue-900 opacity-60' : 'text-emerald-700'}`}
-                      value={formData.oscaId} onChange={e => setUppercaseFormField('oscaId', e.target.value)} />
+                      value={formData.oscaId}
+                      onChange={e => setUppercaseFormField('oscaId', e.target.value)}
+                    />
                     {lookupLoading && (
                       <div className="w-6 h-6 border-2 border-blue-200 rounded-full border-t-blue-600 animate-spin"></div>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400 font-bold mt-2">{isSeniorRole ? 'ID locked to your profile.' : 'Enter the OSCA ID to look up an existing member.'}</p>
+                  {fieldErrors.oscaId ? (
+                    <p id="staff-reg-osca-id-error" className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1 mt-2">
+                      <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                      <span>{fieldErrors.oscaId}</span>
+                    </p>
+                  ) : (
+                    <p className="text-xs text-slate-400 font-bold mt-2">{isSeniorRole ? 'ID locked to your profile.' : 'Enter the OSCA ID to look up an existing member.'}</p>
+                  )}
                 </div>
                 ) : (
                 <div className="p-4 bg-blue-50 rounded-xl border border-blue-200 relative">
@@ -1127,14 +1282,40 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               {/* Name Section */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                 <div className="space-y-1 md:col-span-4">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Last Name *</label>
-                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
-                    value={formData.lastName} onChange={e => setUppercaseFormField('lastName', filterLettersAndHyphen(e.target.value))} />
+                  <label htmlFor="staff-reg-last-name" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Last Name *</label>
+                  <input
+                    id="staff-reg-last-name"
+                    type="text"
+                    aria-invalid={Boolean(fieldErrors.lastName)}
+                    aria-describedby={fieldErrors.lastName ? 'staff-reg-last-name-error' : undefined}
+                    className={`w-full px-3 py-2.5 rounded-lg text-sm border transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${fieldErrors.lastName ? 'bg-rose-50/40 border-rose-500 hover:border-rose-600 focus:border-rose-600 focus:ring-rose-100' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:border-blue-500 focus:ring-blue-100'}`}
+                    value={formData.lastName}
+                    onChange={e => setUppercaseFormField('lastName', filterLettersAndHyphen(e.target.value))}
+                  />
+                  {fieldErrors.lastName && (
+                    <p id="staff-reg-last-name-error" className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1 pt-0.5 pl-1">
+                      <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                      <span>{fieldErrors.lastName}</span>
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1 md:col-span-4">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">First Name *</label>
-                  <input type="text" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
-                    value={formData.firstName} onChange={e => setUppercaseFormField('firstName', filterLettersAndHyphen(e.target.value))} />
+                  <label htmlFor="staff-reg-first-name" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">First Name *</label>
+                  <input
+                    id="staff-reg-first-name"
+                    type="text"
+                    aria-invalid={Boolean(fieldErrors.firstName)}
+                    aria-describedby={fieldErrors.firstName ? 'staff-reg-first-name-error' : undefined}
+                    className={`w-full px-3 py-2.5 rounded-lg text-sm border transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${fieldErrors.firstName ? 'bg-rose-50/40 border-rose-500 hover:border-rose-600 focus:border-rose-600 focus:ring-rose-100' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:border-blue-500 focus:ring-blue-100'}`}
+                    value={formData.firstName}
+                    onChange={e => setUppercaseFormField('firstName', filterLettersAndHyphen(e.target.value))}
+                  />
+                  {fieldErrors.firstName && (
+                    <p id="staff-reg-first-name-error" className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1 pt-0.5 pl-1">
+                      <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                      <span>{fieldErrors.firstName}</span>
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1 md:col-span-3">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Middle Name</label>
@@ -1162,9 +1343,25 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               <div className="pt-5 border-t border-slate-100 mt-6">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Birth Date *</label>
-                    <input type="date" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
-                      value={formData.dateOfBirth} onChange={e => setFormData({...formData, dateOfBirth: e.target.value})} />
+                    <label htmlFor="staff-reg-dob" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Birth Date *</label>
+                    <input
+                      id="staff-reg-dob"
+                      type="date"
+                      aria-invalid={Boolean(fieldErrors.dateOfBirth)}
+                      aria-describedby={fieldErrors.dateOfBirth ? 'staff-reg-dob-error' : undefined}
+                      className={`w-full px-3 py-2.5 rounded-lg text-sm border transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${fieldErrors.dateOfBirth ? 'bg-rose-50/40 border-rose-500 hover:border-rose-600 focus:border-rose-600 focus:ring-rose-100' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:border-blue-500 focus:ring-blue-100'}`}
+                      value={formData.dateOfBirth}
+                      onChange={e => {
+                        clearFieldError('dateOfBirth');
+                        setFormData({...formData, dateOfBirth: e.target.value});
+                      }}
+                    />
+                    {fieldErrors.dateOfBirth && (
+                      <p id="staff-reg-dob-error" className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1 pt-0.5 pl-1">
+                        <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                        <span>{fieldErrors.dateOfBirth}</span>
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Age</label>
@@ -1195,9 +1392,23 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               </div>
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div className="space-y-1 md:col-span-8">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Street Address *</label>
-                  <input type="text" placeholder="House No., Street Name" className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
-                    value={formData.streetAddress} onChange={e => setUppercaseFormField('streetAddress', e.target.value)} />
+                  <label htmlFor="staff-reg-street" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Street Address *</label>
+                  <input
+                    id="staff-reg-street"
+                    type="text"
+                    placeholder="House No., Street Name"
+                    aria-invalid={Boolean(fieldErrors.streetAddress)}
+                    aria-describedby={fieldErrors.streetAddress ? 'staff-reg-street-error' : undefined}
+                    className={`w-full px-3 py-2.5 rounded-lg text-sm border transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${fieldErrors.streetAddress ? 'bg-rose-50/40 border-rose-500 hover:border-rose-600 focus:border-rose-600 focus:ring-rose-100' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:border-blue-500 focus:ring-blue-100'}`}
+                    value={formData.streetAddress}
+                    onChange={e => setUppercaseFormField('streetAddress', e.target.value)}
+                  />
+                  {fieldErrors.streetAddress && (
+                    <p id="staff-reg-street-error" className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1 pt-0.5 pl-1">
+                      <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                      <span>{fieldErrors.streetAddress}</span>
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1 md:col-span-4">
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Barangay</label>
@@ -1212,19 +1423,30 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                 <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">Contact Information</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Phone Number *</label>
+                    <label htmlFor="staff-reg-contact" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Phone Number *</label>
                     <input
+                      id="staff-reg-contact"
                       type="tel"
                       placeholder="09xx-xxx-xxxx"
                       maxLength={13}
-                      className="w-full px-3 py-2.5 rounded-lg text-sm bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-[border-color,background-color] duration-150 font-semibold text-slate-900 outline-none"
+                      aria-invalid={Boolean(fieldErrors.contactNumber)}
+                      aria-describedby={fieldErrors.contactNumber ? 'staff-reg-contact-error' : undefined}
+                      className={`w-full px-3 py-2.5 rounded-lg text-sm border transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${fieldErrors.contactNumber ? 'bg-rose-50/40 border-rose-500 hover:border-rose-600 focus:border-rose-600 focus:ring-rose-100' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:border-blue-500 focus:ring-blue-100'}`}
                       value={formData.contactNumber}
                       onChange={e => {
+                        clearFieldError('contactNumber');
                         const digits = filterPhoneNumber(e.target.value);
                         setFormData({...formData, contactNumber: digits});
                       }}
                     />
-                    <p className="text-[10px] text-slate-400 font-bold pl-2 pt-1">Enter 11 digits (e.g., 09xx-xxx-xxxx or 09xxxxxxxxx)</p>
+                    {fieldErrors.contactNumber ? (
+                      <p id="staff-reg-contact-error" className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1 pt-0.5 pl-1">
+                        <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                        <span>{fieldErrors.contactNumber}</span>
+                      </p>
+                    ) : (
+                      <p className="text-[10px] text-slate-400 font-bold pl-2 pt-1">Enter 11 digits (e.g., 09xx-xxx-xxxx or 09xxxxxxxxx)</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1405,14 +1627,20 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                   <p className="text-xs text-slate-500 font-medium -mt-2 mb-4">Create a password to access your OSCA portal account. Must be at least 8 characters with a number and special character.</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Password *</label>
+                      <label htmlFor="staff-reg-password" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Password *</label>
                       <div className="relative">
                         <input 
+                          id="staff-reg-password"
                           type={showPassword ? "text" : "password"} 
                           placeholder="Min 8 chars, 1 number, 1 special" 
-                          className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm bg-slate-50 border hover:bg-slate-100 hover:border-slate-300 transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${passwordHasMin && passwordHasNumber && passwordHasSpecial ? 'border-slate-200 focus:ring-blue-100 focus:border-blue-500' : 'border-rose-300 focus:ring-rose-100 focus:border-rose-500'}`}
+                          aria-invalid={Boolean(fieldErrors.password)}
+                          aria-describedby={fieldErrors.password ? 'staff-reg-password-error' : undefined}
+                          className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm border transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2 ${fieldErrors.password ? 'bg-rose-50/40 border-rose-500 hover:border-rose-600 focus:ring-rose-100 focus:border-rose-600' : passwordHasMin && passwordHasNumber && passwordHasSpecial ? 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:ring-blue-100 focus:border-blue-500' : 'bg-slate-50 border-rose-300 hover:bg-slate-100 focus:ring-rose-100 focus:border-rose-500'}`}
                           value={formData.password} 
-                          onChange={e => setFormData({...formData, password: e.target.value})} 
+                          onChange={e => {
+                            clearFieldError('password');
+                            setFormData({...formData, password: e.target.value});
+                          }} 
                         />
                         <button 
                           type="button"
@@ -1422,25 +1650,40 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                           {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                         </button>
                       </div>
-                      <p className={`mt-2 text-[10px] font-bold pl-2 flex items-center gap-1 ${isPasswordRuleComplete ? 'text-emerald-600' : 'text-rose-500'}`}>
-                        {isPasswordRuleComplete ? <CheckCircle size={12} /> : <AlertCircle size={12} />}
-                        {nextPasswordRequirement}
-                      </p>
+                      {fieldErrors.password ? (
+                        <p id="staff-reg-password-error" className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1 pt-0.5 pl-1">
+                          <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                          <span>{fieldErrors.password}</span>
+                        </p>
+                      ) : (
+                        <p className={`mt-2 text-[10px] font-bold pl-2 flex items-center gap-1 ${isPasswordRuleComplete ? 'text-emerald-600' : 'text-rose-500'}`}>
+                          {isPasswordRuleComplete ? <CheckCircle size={12} /> : <AlertCircle size={12} />}
+                          {nextPasswordRequirement}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Confirm Password *</label>
+                      <label htmlFor="staff-reg-confirm-password" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Confirm Password *</label>
                       <div className="relative">
                         <input 
+                          id="staff-reg-confirm-password"
                           type={showConfirmPassword ? "text" : "password"} 
                           placeholder="Re-enter password" 
-                          className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm bg-slate-50 border hover:bg-slate-100 hover:border-slate-300 transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2
-                            ${formData.confirmPassword && formData.password !== formData.confirmPassword 
-                              ? 'border-rose-300 focus:ring-rose-100 focus:border-rose-500' 
+                          aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                          aria-describedby={fieldErrors.confirmPassword ? 'staff-reg-confirm-password-error' : undefined}
+                          className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm border transition-[border-color,background-color,box-shadow] duration-150 font-semibold text-slate-900 outline-none focus:bg-white focus:ring-2
+                            ${fieldErrors.confirmPassword
+                              ? 'bg-rose-50/40 border-rose-500 hover:border-rose-600 focus:ring-rose-100 focus:border-rose-600'
+                              : formData.confirmPassword && formData.password !== formData.confirmPassword 
+                              ? 'bg-slate-50 border-rose-300 hover:bg-slate-100 focus:ring-rose-100 focus:border-rose-500' 
                               : formData.confirmPassword && formData.password === formData.confirmPassword
-                              ? 'border-emerald-300 focus:ring-emerald-100 focus:border-emerald-500'
-                              : 'border-slate-200 focus:ring-blue-100 focus:border-blue-500'}`}
+                              ? 'bg-slate-50 border-emerald-300 hover:bg-slate-100 focus:ring-emerald-100 focus:border-emerald-500'
+                              : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300 focus:ring-blue-100 focus:border-blue-500'}`}
                           value={formData.confirmPassword} 
-                          onChange={e => setFormData({...formData, confirmPassword: e.target.value})} 
+                          onChange={e => {
+                            clearFieldError('confirmPassword');
+                            setFormData({...formData, confirmPassword: e.target.value});
+                          }} 
                         />
                         <button 
                           type="button"
@@ -1450,11 +1693,16 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
                           {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                         </button>
                       </div>
-                      {formData.confirmPassword && formData.password !== formData.confirmPassword && (
+                      {fieldErrors.confirmPassword ? (
+                        <p id="staff-reg-confirm-password-error" className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-1 pt-0.5 pl-1">
+                          <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                          <span>{fieldErrors.confirmPassword}</span>
+                        </p>
+                      ) : formData.confirmPassword && formData.password !== formData.confirmPassword ? (
                         <p className="text-xs text-rose-500 font-bold pl-2 flex items-center gap-1">
                           <AlertCircle size={12} /> Passwords do not match
                         </p>
-                      )}
+                      ) : null}
                       {formData.confirmPassword && formData.password === formData.confirmPassword && passwordHasMin && passwordHasNumber && passwordHasSpecial && (
                         <p className="text-xs text-emerald-600 font-bold pl-2 flex items-center gap-1">
                           <CheckCircle size={12} /> Passwords match
@@ -1546,8 +1794,8 @@ const AddMemberForm: React.FC<FormProps> = ({ onSuccess, onCancel, currentUser, 
               type={step === 5 ? "submit" : "button"} 
               onClick={step === 5 ? undefined : handleNextStep}
               disabled={loading}
-              className={`order-1 sm:order-2 w-full sm:w-auto px-5 py-2 rounded-lg font-bold text-sm uppercase tracking-widest transition-[transform,background-color,color,box-shadow] duration-150 flex items-center justify-center gap-3 shadow-xl 
-                ${loading ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none' : (step === 5 ? 'bg-emerald-600 text-white shadow-emerald-100 hover:bg-emerald-700 hover:-translate-y-0.5 active:scale-95' : 'bg-slate-900 text-white shadow-slate-200 hover:bg-black hover:-translate-y-0.5 active:scale-95')}`}>
+              className={`order-1 sm:order-2 w-full sm:w-auto px-5 py-2 rounded-lg font-bold text-sm uppercase tracking-widest transition-[transform,background-color,color,box-shadow,border-color] duration-150 flex items-center justify-center gap-3 shadow-md 
+                ${loading ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none' : (step === 5 ? 'bg-emerald-600 text-white shadow-emerald-600/20 hover:bg-emerald-700 hover:-translate-y-0.5 active:scale-95' : 'bg-slate-900 text-white border border-transparent dark:border-slate-700/80 shadow-slate-900/15 hover:bg-slate-800 hover:-translate-y-0.5 active:scale-95')}`}>
               {loading ? (
                 <>
                   <RefreshCw size={16} className="animate-spin" />

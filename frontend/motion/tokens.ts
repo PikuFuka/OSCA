@@ -12,28 +12,28 @@ export const DURATION = {
   /** Hover / focus / press feedback. */
   fast: 120,
   /** Default enter/exit for popovers, dialogs, toasts. */
-  base: 200,
+  base: 220,
   /** Larger surfaces: dialog panels, skeleton → content crossfades. */
-  slow: 320,
+  slow: 360,
   /** Route-level transitions only. */
-  page: 360,
+  page: 420,
   /** One-time emphasis moments (chart entrance, ID card flip). */
-  emphasis: 460,
+  emphasis: 480,
 } as const;
 
 export type DurationToken = keyof typeof DURATION;
 
 export const EASING = {
-  /** Entrances: fast start, soft landing. */
-  out: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  /** Entrances: fast start, silky soft landing. */
+  out: 'cubic-bezier(0.16, 1, 0.3, 1)',
   /** Exits: gentle start, quick finish. */
   in: 'cubic-bezier(0.4, 0, 1, 1)',
   /** Symmetric moves between two resting states. */
   inOut: 'cubic-bezier(0.65, 0, 0.35, 1)',
   /** Interactive elements: a whisper of overshoot. */
   spring: 'cubic-bezier(0.34, 1.4, 0.64, 1)',
-  /** iOS-like deceleration for crossfades / indicators. */
-  standard: 'cubic-bezier(0.32, 0.72, 0, 1)',
+  /** Smooth opacity crossfades and view transitions. */
+  standard: 'cubic-bezier(0.25, 0.8, 0.25, 1)',
 } as const;
 
 export type EasingToken = keyof typeof EASING;

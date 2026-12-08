@@ -43,8 +43,10 @@ describe('viewRouting', () => {
     expect(parseHashRoute('#/approvals')).toEqual({ view: ViewType.APPROVAL });
     expect(parseHashRoute('#/batch-print')).toEqual({ view: ViewType.BATCH_PRINT });
     expect(parseHashRoute('#/registry')).toEqual({ view: ViewType.MEMBER_REGISTRY });
+    expect(parseHashRoute('#/birthdays')).toEqual({ view: ViewType.BIRTHDAY_CALENDAR });
     expect(buildHashRoute({ view: ViewType.APPROVAL })).toBe('#/approvals');
     expect(buildHashRoute({ view: ViewType.BATCH_PRINT })).toBe('#/batch-print');
+    expect(buildHashRoute({ view: ViewType.BIRTHDAY_CALENDAR })).toBe('#/birthdays');
   });
 
   it('parses and builds member deep-link routes', () => {
@@ -84,14 +86,16 @@ describe('viewRouting', () => {
     // Staff cannot visit admin-only screens
     expect(resolveAuthorizedView(ViewType.BACKUP, staffUser)).toBe(ViewType.DASHBOARD);
     expect(resolveAuthorizedView(ViewType.HISTORY, staffUser)).toBe(ViewType.DASHBOARD);
+    expect(resolveAuthorizedView(ViewType.BIRTHDAY_CALENDAR, staffUser)).toBe(ViewType.DASHBOARD);
     expect(resolveAuthorizedView(ViewType.APPROVAL, staffUser)).toBe(ViewType.APPROVAL);
 
     // Print station falls back to Batch Print for unauthorized views
     expect(getDefaultViewForUser(printUser)).toBe(ViewType.BATCH_PRINT);
     expect(resolveAuthorizedView(ViewType.BACKUP, printUser)).toBe(ViewType.BATCH_PRINT);
 
-    // Admin can visit backup & history, but not senior portal screens
+    // Admin can visit backup, history, and birthday calendar, but not senior portal screens
     expect(resolveAuthorizedView(ViewType.BACKUP, adminUser)).toBe(ViewType.BACKUP);
+    expect(resolveAuthorizedView(ViewType.BIRTHDAY_CALENDAR, adminUser)).toBe(ViewType.BIRTHDAY_CALENDAR);
     expect(resolveAuthorizedView(ViewType.USER_DASHBOARD, adminUser)).toBe(ViewType.DASHBOARD);
   });
 });

@@ -4,8 +4,10 @@ import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Dashboard, { DashboardHandle } from './components/Dashboard';
 import AddMemberForm from './components/AddMemberForm';
+import PublicRegistrationForm from './components/PublicRegistrationForm';
 import MemberRegistry from './components/MemberRegistry';
 import AvailableIdsView from './components/AvailableIdsView';
+import BirthdayCalendarView from './components/BirthdayCalendarView';
 import Account from './components/Account';
 import HistoryLogView from './components/HistoryLogView';
 import ReportView from './components/ReportView';
@@ -15,6 +17,7 @@ import BatchPrint from './components/BatchPrint';
 import UserDashboard from './components/UserDashboard';
 import UserReview from './components/UserReview';
 import LoginView from './components/LoginView';
+import ThemeToggle from './components/ThemeToggle';
 import ConfirmModal from './components/ConfirmModal';
 import type { ToastType } from './components/Toast';
 import { ToastHost, emitToast } from './utils/toastBus';
@@ -37,7 +40,7 @@ import {
 import { useAuth } from './context/AuthContext';
 import { BackgroundTasksProvider } from './context/BackgroundTasksContext';
 import { authAPI } from './services/api';
-import { DURATION, ModalShell, prefersReducedMotion, usePresence } from './motion';
+import { DURATION, ModalShell, prefersReducedMotion, useGlobalSmoothScroll, usePresence } from './motion';
 import {
   ReportSection,
   buildHashRoute,
@@ -69,7 +72,7 @@ const BootSplash: React.FC<{ exiting: boolean }> = ({ exiting }) => (
   >
     {/* Background elements */}
     <div className="absolute inset-0 z-0 opacity-30">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(191,219,254,0.85),transparent_50%),radial-gradient(circle_at_bottom_right,rgba(254,243,199,0.85),transparent_50%)]"></div>
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(191,219,254,0.85),transparent_50%),radial-gradient(circle_at_bottom_right,rgba(254,243,199,0.85),transparent_50%)] dark:bg-[radial-gradient(circle_at_top_left,rgba(47,111,214,0.28),transparent_50%),radial-gradient(circle_at_bottom_right,rgba(232,184,96,0.16),transparent_50%)]"></div>
     </div>
 
     <div className="relative z-10 flex flex-col items-center">
@@ -104,6 +107,7 @@ const BootSplash: React.FC<{ exiting: boolean }> = ({ exiting }) => (
 );
 
 const App: React.FC = () => {
+  useGlobalSmoothScroll();
   const { user: currentUser, loading, logout, isAuthenticated, checkAuth } = useAuth();
   const [splashPhase, setSplashPhase] = useState<'visible' | 'exiting' | 'hidden'>(
     loading ? 'visible' : 'hidden'
@@ -501,6 +505,13 @@ const App: React.FC = () => {
         );
       case ViewType.AVAILABLE_IDS:
         return <AvailableIdsView notify={notify} />;
+      case ViewType.BIRTHDAY_CALENDAR:
+        return (
+          <BirthdayCalendarView
+            currentUser={currentUser}
+            notify={notify}
+          />
+        );
       case ViewType.ACCOUNT:
         return <Account currentUser={currentUser} notify={notify} />;
       case ViewType.HISTORY:
@@ -537,57 +548,75 @@ const App: React.FC = () => {
   // If not logged in and registering, show Public Registration View
   if (!currentUser && isRegistering) {
     return (
-      <div className="registration-page min-h-screen p-4 md:p-8 relative">
+      <div className="registration-page min-h-screen w-full bg-canvas flex flex-col px-4 py-5 sm:px-8 sm:py-7 lg:px-12">
         <ToastHost />
-        <div className="max-w-5xl mx-auto signup-entry-shell">
-          {/* Public Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 signup-entry-header">
-             <div className="flex items-center gap-4">
-                {/* OSCA Logo */}
-                <div className="w-12 h-12 md:w-14 md:h-14 bg-white rounded-ios p-1 border border-slate-200 shadow-sm flex items-center justify-center shrink-0">
-                  <img 
-                   src="img/osca_logo.png" 
-                   alt="OSCA Logo" 
-                   width={48}
-                   height={48}
-                   decoding="async"
-                   className="w-full h-full object-contain rounded-ios"
-                 />
-                </div>
-                {/* Seal Logo */}
-                <div className="w-12 h-12 md:w-14 md:h-14 bg-white rounded-ios p-1 border border-slate-200 shadow-sm flex items-center justify-center shrink-0">
-                   <img 
-                   src="img/pjn_logo.png" 
-                   alt="Pagsanjan Seal" 
-                   width={48}
-                   height={48}
-                   decoding="async"
-                   className="w-full h-full object-contain"
-                 />
-                </div>
-
-                <div className="flex flex-col">
-                  <span className="font-bold text-xl md:text-2xl tracking-tight text-slate-900 leading-none">OSCA Pagsanjan</span>
-                  <span className="text-[10px] md:text-xs font-semibold text-slate-500 uppercase tracking-widest mt-0.5">Online Registration</span>
-                </div>
+        <div className="w-full max-w-[1000px] mx-auto flex-1 flex flex-col signup-entry-shell">
+          {/* Unified Editorial Public Header matching LoginView */}
+          <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-200/80 signup-entry-header">
+            <div className="inline-flex items-center gap-3.5 min-w-0">
+              <div className="flex items-center gap-2.5 shrink-0">
+                <img
+                  src="img/pjn_logo.png"
+                  alt="Municipality of Pagsanjan Seal"
+                  width={42}
+                  height={42}
+                  decoding="async"
+                  className="h-[38px] w-[38px] sm:h-[42px] sm:w-[42px] object-contain"
+                />
+                <span className="h-8 w-px bg-slate-300" aria-hidden="true" />
+                <img
+                  src="img/osca_logo.png"
+                  alt="OSCA Pagsanjan Logo"
+                  width={42}
+                  height={42}
+                  decoding="async"
+                  className="h-[38px] w-[38px] sm:h-[42px] sm:w-[42px] object-contain"
+                />
               </div>
-              <button 
-                onClick={() => setIsRegistering(false)}
-                className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-slate-700 rounded-ios font-semibold border border-slate-200 hover:bg-slate-50 transition-colors duration-150 shadow-sm"
-              >
-                <ArrowLeft size={18} /> Back to Login
-              </button>
-          </div>
+              <div className="min-w-0 leading-tight">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="text-[17px] sm:text-[18px] font-bold tracking-tight text-slate-950">
+                    OSCA Pagsanjan
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 text-[12px] font-semibold text-primary">
+                    Online Application
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[13.5px] sm:text-[14px] font-medium text-slate-600 truncate">
+                  Municipality of Pagsanjan, Laguna
+                </p>
+              </div>
+            </div>
 
-          <div className="ios-card p-6 md:p-10 shadow-ios-lg signup-entry-card">
-            <AddMemberForm 
+            <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={() => setIsRegistering(false)}
+                className="flex-1 sm:flex-initial h-[42px] px-4 rounded-xl bg-surface text-fg text-[14px] font-semibold border border-line hover:bg-slate-50 shadow-[0_1px_2px_rgba(15,23,42,0.04)] inline-flex items-center justify-center gap-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus shrink-0"
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Back to Login</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Direct Registration Wizard (no double-nested card) */}
+          <main className="flex-1 w-full signup-entry-card">
+            <PublicRegistrationForm
               notify={notify}
               onSuccess={() => {
                 setIsRegistering(false);
-              }} 
+              }}
               onCancel={() => setIsRegistering(false)}
             />
-          </div>
+          </main>
+
+          <footer className="mt-8 pt-4 text-center">
+            <p className="text-[13.5px] font-medium text-slate-600">
+              &copy; 2026 OSCA Pagsanjan &middot; Senior Citizen ID Online Application
+            </p>
+          </footer>
         </div>
       </div>
     );
@@ -640,7 +669,7 @@ const App: React.FC = () => {
     };
 
     return (
-      <div className="min-h-screen bg-systemGray-50 p-4 md:p-8 relative overflow-hidden">
+      <div className="min-h-screen bg-canvas p-4 md:p-8 relative overflow-hidden">
         <ToastHost />
 
         <div className="max-w-5xl mx-auto space-y-8">
@@ -669,12 +698,12 @@ const App: React.FC = () => {
 
               <div className="flex flex-col">
                 <span className="font-bold text-xl md:text-2xl tracking-tight text-slate-900 leading-none">OSCA Pagsanjan</span>
-                <span className="text-[10px] md:text-xs font-semibold text-slate-500 uppercase tracking-widest mt-0.5">Account Security</span>
+                <span className="text-[11px] md:text-xs font-semibold text-slate-600 uppercase tracking-wider mt-0.5">Account Security</span>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row w-full md:w-auto gap-2">
-              <div className="px-5 py-2.5 bg-white text-slate-600 rounded-ios font-semibold border border-slate-200 shadow-sm text-center md:text-left">
+            <div className="flex flex-col sm:flex-row w-full md:w-auto items-stretch sm:items-center gap-2">
+              <div className="px-5 py-2.5 bg-surface text-muted rounded-ios font-semibold border border-line shadow-sm text-center md:text-left">
                 Password Update Required
               </div>
               <button
@@ -684,11 +713,12 @@ const App: React.FC = () => {
                   await logout();
                   setIsRegistering(false);
                 }}
-                className="px-5 py-2.5 bg-white text-slate-700 rounded-ios font-semibold border border-slate-200 hover:bg-slate-50 transition-colors shadow-sm flex items-center justify-center gap-2"
+                className="px-5 py-2.5 bg-surface text-fg rounded-ios font-semibold border border-line hover:bg-slate-50 transition-colors shadow-sm flex items-center justify-center gap-2"
               >
                 <LogOut size={16} />
                 Log Out
               </button>
+              <ThemeToggle />
             </div>
           </div>
 
@@ -705,7 +735,7 @@ const App: React.FC = () => {
 
             <form onSubmit={handlePasswordChange} className="space-y-4">
               <div>
-                <label htmlFor="force-password-current" className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 pl-1 mb-1 block">Current Password</label>
+                <label htmlFor="force-password-current" className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 pl-1 mb-1 block">Current Password</label>
                 <div className="relative">
                   <input
                     id="force-password-current"
@@ -715,7 +745,7 @@ const App: React.FC = () => {
                     onChange={e => setPwForm(p => ({ ...p, current: e.target.value }))}
                     placeholder="Enter current"
                     required
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-[border-color,box-shadow] duration-150"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-[border-color,box-shadow] duration-150"
                   />
                   <button
                     type="button"
@@ -728,7 +758,7 @@ const App: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label htmlFor="force-password-new" className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 pl-1 mb-1 block">New Password</label>
+                <label htmlFor="force-password-new" className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 pl-1 mb-1 block">New Password</label>
                 <div className="relative">
                   <input
                     id="force-password-new"
@@ -739,7 +769,7 @@ const App: React.FC = () => {
                     placeholder="At least 8 characters"
                     required
                     minLength={8}
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-[border-color,box-shadow] duration-150"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-[border-color,box-shadow] duration-150"
                   />
                   <button
                     type="button"
@@ -756,7 +786,7 @@ const App: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label htmlFor="force-password-confirm" className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 pl-1 mb-1 block">Confirm New</label>
+                <label htmlFor="force-password-confirm" className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 pl-1 mb-1 block">Confirm New</label>
                 <div className="relative">
                   <input
                     id="force-password-confirm"
@@ -767,7 +797,7 @@ const App: React.FC = () => {
                     placeholder="Repeat new password"
                     required
                     minLength={8}
-                    className={`w-full rounded-2xl bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:ring-4 transition-[border-color,box-shadow] duration-150 ${
+                    className={`w-full rounded-xl bg-white px-4 py-3 pr-12 text-slate-800 placeholder-slate-400 font-semibold focus:ring-4 transition-[border-color,box-shadow] duration-150 ${
                       pwForm.confirm.length === 0
                         ? 'border border-slate-300 focus:border-blue-600 focus:ring-blue-100'
                         : pwMatches
@@ -822,7 +852,7 @@ const App: React.FC = () => {
 
   return (
     <BackgroundTasksProvider currentUser={currentUser} notify={notify}>
-      <div className="flex h-screen bg-systemGray-50 overflow-hidden text-slate-900 relative">
+      <div className="flex h-screen bg-canvas overflow-hidden text-slate-900 relative">
         <ToastHost />
 
         {/* Mobile Backdrop */}
@@ -845,7 +875,7 @@ const App: React.FC = () => {
         
         <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
           <Header 
-            viewTitle={effectiveView.replace(/USER_/g, '').replace(/_/g, ' ')} 
+            viewTitle={effectiveView} 
             toggleSidebar={handleToggleSidebar}
             currentUser={currentUser}
             onLogout={requestLogout}
@@ -853,7 +883,7 @@ const App: React.FC = () => {
             onSelectSenior={handleHeaderSelectSenior}
           />
           
-          <main ref={mainRef} className="flex-1 overflow-y-auto print:overflow-visible p-4 md:p-6 lg:p-8 no-scrollbar">
+          <main ref={mainRef} className="flex-1 overflow-y-auto print:overflow-visible px-3.5 sm:px-4 md:px-6 lg:px-8 pt-2.5 md:pt-3 pb-6 lg:pb-8 no-scrollbar">
             <div className="max-w-7xl mx-auto">
               {showKeptAliveDashboard && (
                 <div

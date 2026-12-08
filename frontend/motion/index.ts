@@ -8,3 +8,10 @@ export { Reveal } from './Reveal';
 export { Collapse } from './Collapse';
 export { Popover } from './Popover';
 export type { PopoverProps } from './Popover';
+export {
+  useGlobalSmoothScroll,
+  installGlobalSmoothScroll,
+  findScrollableContainer,
+  isTrackpadWheelEvent,
+  normalizeWheelDelta,
+} from './smoothScroll';

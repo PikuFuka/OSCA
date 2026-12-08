@@ -19,6 +19,7 @@ class User extends Authenticatable
         'barangay_assignment',
         'status',
         'force_password_change',
+        'theme_preference',
         'last_active_at',
     ];
 

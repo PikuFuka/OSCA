@@ -1,6 +1,8 @@
 import React, { useId, useMemo } from 'react';
 import { useCountUp } from '../utils/useCountUp';
 import { useReducedMotion } from '../motion';
+import { useTheme } from '../context/ThemeContext';
+import { resolveSparklineColor } from '../theme/chartColors';
 import Skeleton from './Skeleton';
 import TransitionWrapper from './TransitionWrapper';
 
@@ -81,6 +83,8 @@ const KpiSparkline: React.FC<{
   const rawId = useId();
   const gradientId = `kpi-spark-${rawId.replace(/:/g, '')}`;
   const reducedMotion = useReducedMotion();
+  const { resolvedTheme } = useTheme();
+  const strokeColor = resolveSparklineColor(chartColor, resolvedTheme);
 
   const paths = useMemo(() => {
     const values = data.map((entry) => {
@@ -91,6 +95,10 @@ const KpiSparkline: React.FC<{
   }, [data, dataKey]);
 
   if (!paths) return null;
+
+  const topStopOpacity = resolvedTheme === 'light' ? 0.44 : 0.28;
+  const midStopOpacity = resolvedTheme === 'light' ? 0.18 : 0.07;
+  const bottomStopOpacity = resolvedTheme === 'light' ? 0.03 : 0;
 
   return (
     <div
@@ -105,16 +113,31 @@ const KpiSparkline: React.FC<{
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={chartColor} stopOpacity={0.28} />
-            <stop offset="65%" stopColor={chartColor} stopOpacity={0.07} />
-            <stop offset="100%" stopColor={chartColor} stopOpacity={0} />
+            <stop
+              offset="0%"
+              stopColor={strokeColor}
+              stopOpacity={topStopOpacity}
+              style={{ stopOpacity: 'var(--sparkline-fill-start)' as any }}
+            />
+            <stop
+              offset="65%"
+              stopColor={strokeColor}
+              stopOpacity={midStopOpacity}
+              style={{ stopOpacity: 'var(--sparkline-fill-mid)' as any }}
+            />
+            <stop
+              offset="100%"
+              stopColor={strokeColor}
+              stopOpacity={bottomStopOpacity}
+              style={{ stopOpacity: 'var(--sparkline-fill-end)' as any }}
+            />
           </linearGradient>
         </defs>
         <path d={paths.area} fill={`url(#${gradientId})`} />
         <path
           d={paths.line}
           fill="none"
-          stroke={chartColor}
+          stroke={strokeColor}
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -135,6 +158,7 @@ export interface KPICardProps {
   statusLabel?: string;
   onClick?: () => void;
   iconClass?: string;
+  iconBgClass?: string;
   chartColor?: string;
   animationDelay?: number;
   valueTestId?: string;
@@ -155,7 +179,7 @@ const AnimatedKpiValue: React.FC<{
   return (
     <h3
       data-testid={valueTestId}
-      className="text-3xl font-bold text-slate-900 tabular-nums leading-none"
+      className="text-3xl font-bold text-fg tabular-nums leading-none"
     >
       {displayValue}
     </h3>
@@ -175,36 +199,39 @@ export const KPICard = React.memo(({
   dataKey,
   statusLabel,
   onClick,
-  iconClass = 'text-systemBlue',
-  chartColor = '#007aff',
+  iconClass = 'text-primary',
+  iconBgClass = 'bg-slate-50 dark:bg-surface-elevated',
+  chartColor = 'var(--chart-brand)',
   animationDelay = 0,
   valueTestId,
   loading = false,
 }: KPICardProps) => {
   const skeletonBody = (
-    <div className="flex flex-col gap-4 w-full">
+    <div className="flex flex-col gap-2 w-full">
       <div className="flex justify-between items-start w-full relative z-10">
         <div>
-          <Skeleton.Text className="h-3.5 w-24" />
-          <Skeleton.Text className="mt-2 h-8 w-24" />
+          <Skeleton.Text className="h-3 w-24" />
+          <Skeleton.Text className="mt-1.5 h-7 w-20" />
         </div>
-        <Skeleton.Rect className="h-10 w-10 rounded-lg shrink-0" />
+        <Skeleton.Rect className="h-8 w-8 rounded-xl shrink-0" />
       </div>
-      <div className="w-full h-10 mt-2 relative z-10 min-w-0">
+      <div className="w-full h-9 mt-0.5 relative z-10 min-w-0">
         <Skeleton.Rect className="h-full w-full rounded-lg" />
       </div>
-      <div className="flex items-center justify-end w-full pt-4 border-t border-slate-100 mt-2">
-        <Skeleton.Text className="h-3 w-16" />
-      </div>
+      {statusLabel !== '' && (
+        <div className="flex items-center justify-between w-full pt-2 border-t border-line/70">
+          <Skeleton.Text className="h-3 w-20" />
+        </div>
+      )}
     </div>
   );
 
   const content = (
     <TransitionWrapper isLoading={loading} skeleton={skeletonBody} animateContent={false} subtleRise>
-      <div className="flex flex-col gap-4 w-full">
+      <div className="flex flex-col gap-2 w-full">
         <div className="flex justify-between items-start w-full relative z-10">
           <div>
-            <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider mb-1">
+            <p className="text-muted text-[12px] font-medium mb-1">
               {title}
             </p>
             <AnimatedKpiValue
@@ -213,12 +240,12 @@ export const KPICard = React.memo(({
               valueTestId={valueTestId}
             />
           </div>
-          <div className={`p-2 rounded-lg bg-slate-50 ${iconClass}`}>
-            <Icon size={24} strokeWidth={2.5} />
+          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${iconBgClass} ${iconClass}`}>
+            <Icon size={17} strokeWidth={2.2} />
           </div>
         </div>
 
-        <div className="w-full h-10 mt-2 relative z-10 min-w-0" style={{ minWidth: 0 }}>
+        <div className="w-full h-9 mt-0.5 relative z-10 min-w-0" style={{ minWidth: 0 }}>
           {data && dataKey && (
             <KpiSparkline
               data={data}
@@ -229,17 +256,19 @@ export const KPICard = React.memo(({
           )}
         </div>
 
-        <div className="flex items-center justify-end w-full pt-4 border-t border-slate-100 mt-2">
-          <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">
-            {statusLabel}
-          </span>
-        </div>
+        {statusLabel && (
+          <div className="flex items-center justify-between w-full pt-2 border-t border-line/70">
+            <span className="text-[11px] text-muted font-medium">
+              {statusLabel}
+            </span>
+          </div>
+        )}
       </div>
     </TransitionWrapper>
   );
 
   const baseClassName =
-    'bg-white border border-slate-200 p-5 flex flex-col gap-4 text-left w-full relative overflow-hidden min-w-0 min-h-[212px] rounded-xl';
+    'bg-surface border border-line p-4 flex flex-col gap-2 text-left w-full relative overflow-hidden min-w-0 min-h-[152px] rounded-2xl dashboard-kpi-card';
 
   if (onClick) {
     return (

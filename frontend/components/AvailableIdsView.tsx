@@ -79,7 +79,7 @@ const AvailableIdsSkeleton = () => (
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-50">
-          {[...Array(8)].map((_, index) => (
+          {[...Array(5)].map((_, index) => (
             <tr key={index}>
               <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                 <div className="flex items-center gap-2">
@@ -244,8 +244,8 @@ const AvailableIdsView: React.FC<AvailableIdsViewProps> = ({ notify }) => {
   };
 
   return (
-    <div className="space-y-5 sm:space-y-6 overflow-hidden stagger-sequence">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 stagger-sequence">
+    <div className="space-y-5 sm:space-y-6 overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <KPICard
           title="Total Available"
           rawValue={summary.total}
@@ -358,7 +358,7 @@ const AvailableIdsView: React.FC<AvailableIdsViewProps> = ({ notify }) => {
                     {option.label}
                     <span
                       className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
-                        isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                        isActive ? 'bg-[#ffffff]/20 text-white' : 'bg-slate-100 text-slate-500'
                       }`}
                     >
                       {option.count}

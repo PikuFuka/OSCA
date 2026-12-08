@@ -1,14 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
 import { authedUrl } from '../core/api/client';
+import { prefersReducedMotion } from '../motion/tokens';
 
 export const scrollMainToTop = () => {
-  document.querySelector('main')?.scrollTo({ top: 0, behavior: 'auto' });
+  document.querySelector('main')?.scrollTo({
+    top: 0,
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+  });
 };
 
 export const TABLE_ROW_CLASS = 'group hover:bg-slate-50/60 transition-colors';
 
-export const TABLE_HEAD_CELL = 'px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]';
+export const TABLE_HEAD_CELL = 'px-6 py-4 text-[11px] font-bold text-slate-600 uppercase tracking-wider';
 
 const AVATAR_TONES = [
   'bg-blue-100 text-blue-700',
@@ -53,7 +57,7 @@ export const TableHeadCell = ({
 );
 
 export const RowNumber = ({ value }: { value: number }) => (
-  <td className="pl-6 pr-2 py-4 text-[12px] font-medium text-slate-400 tabular-nums whitespace-nowrap">
+  <td className="pl-6 pr-2 py-4 text-[12px] font-medium text-slate-500 tabular-nums whitespace-nowrap">
     {value}
   </td>
 );
@@ -121,7 +125,7 @@ const STATUS_DOT: Record<string, string> = {
 
 export const StatusPill = ({ status }: { status: string }) => (
   <span
-    className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border whitespace-nowrap ${
+    className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border whitespace-nowrap ${
       STATUS_STYLES[status] || 'bg-slate-100 text-slate-600 border-slate-200'
     }`}
   >
@@ -131,7 +135,7 @@ export const StatusPill = ({ status }: { status: string }) => (
 );
 
 export const CategoryPill = ({ label }: { label: string }) => (
-  <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-100 text-slate-500 whitespace-nowrap">
+  <span className="inline-flex items-center text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 whitespace-nowrap">
     {label}
   </span>
 );
@@ -198,8 +202,8 @@ export const EmptyTableRow = ({
         <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mb-4">
           <Inbox size={26} className="text-slate-300" />
         </div>
-        <p className="text-[14px] font-bold text-slate-600">{title}</p>
-        {message && <p className="text-[12px] text-slate-400 font-medium mt-1 max-w-xs">{message}</p>}
+        <p className="text-[14px] font-bold text-slate-700">{title}</p>
+        {message && <p className="text-[12px] text-slate-500 font-medium mt-1 max-w-xs">{message}</p>}
       </div>
     </td>
   </tr>
@@ -216,10 +220,10 @@ export const ShowingText = ({
   total: number;
   noun: string;
 }) => (
-  <p className="text-[12px] font-medium text-slate-400">
-    Showing <span className="font-bold text-slate-600">{from}</span> to{' '}
-    <span className="font-bold text-slate-600">{to}</span> of{' '}
-    <span className="font-bold text-slate-600">{total}</span> {noun}
+  <p className="text-[12px] font-medium text-slate-500">
+    Showing <span className="font-bold text-slate-700">{from}</span> to{' '}
+    <span className="font-bold text-slate-700">{to}</span> of{' '}
+    <span className="font-bold text-slate-700">{total}</span> {noun}
   </p>
 );
 
@@ -249,12 +253,12 @@ export const PageJump = ({
         placeholder={String(page)}
         aria-label="Go to page number"
         inputMode="numeric"
-        className="w-11 h-8 text-center text-[12px] font-bold text-slate-700 tabular-nums rounded-lg border border-slate-200 bg-white outline-none placeholder:text-slate-300 focus:border-systemBlue transition-colors"
+        className="w-11 h-8 text-center text-[12px] font-bold text-slate-700 tabular-nums rounded-lg border border-slate-200 bg-white outline-none placeholder:text-slate-400 focus:border-systemBlue transition-colors"
       />
       <button
         type="button"
         onClick={commit}
-        className="h-8 px-2.5 rounded-lg text-[12px] font-bold text-slate-500 border border-slate-200 bg-white hover:border-systemBlue hover:text-systemBlue transition-colors duration-150"
+        className="h-8 px-2.5 rounded-lg text-[12px] font-bold text-slate-600 border border-slate-200 bg-white hover:border-systemBlue hover:text-systemBlue transition-colors duration-150"
       >
         Go
       </button>

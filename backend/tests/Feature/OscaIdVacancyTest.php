@@ -213,6 +213,54 @@ class OscaIdVacancyTest extends TestCase
             ->assertJsonPath('data.0.vacatedAt', '2026-10-05');
     }
 
+    public function test_available_ids_endpoint_supports_fifo_reuse_sorting(): void
+    {
+        $deceasedOld = $this->makeSenior(['osca_id' => 'VAC-DEC-OLD']);
+        $deceasedNew = $this->makeSenior(['osca_id' => 'VAC-DEC-NEW']);
+        $deletedOld = $this->makeSenior(['osca_id' => 'VAC-DEL-OLD']);
+        $deletedNew = $this->makeSenior(['osca_id' => 'VAC-DEL-NEW']);
+
+        \App\Models\OscaIdVacancy::create([
+            'osca_id' => 'VAC-DEC-NEW',
+            'senior_id' => $deceasedNew->id,
+            'past_holder_name' => 'Newer Deceased',
+            'reason' => 'Deceased',
+            'vacated_at' => Carbon::create(2026, 11, 10, 9, 0, 0),
+        ]);
+        \App\Models\OscaIdVacancy::create([
+            'osca_id' => 'VAC-DEC-OLD',
+            'senior_id' => $deceasedOld->id,
+            'past_holder_name' => 'Older Deceased',
+            'reason' => 'Deceased',
+            'vacated_at' => Carbon::create(2026, 2, 1, 9, 0, 0),
+        ]);
+        \App\Models\OscaIdVacancy::create([
+            'osca_id' => 'VAC-DEL-NEW',
+            'senior_id' => $deletedNew->id,
+            'past_holder_name' => 'Newer Deleted',
+            'reason' => 'Deleted',
+            'vacated_at' => Carbon::create(2026, 10, 5, 9, 0, 0),
+        ]);
+        \App\Models\OscaIdVacancy::create([
+            'osca_id' => 'VAC-DEL-OLD',
+            'senior_id' => $deletedOld->id,
+            'past_holder_name' => 'Older Deleted',
+            'reason' => 'Deleted',
+            'vacated_at' => Carbon::create(2026, 6, 15, 9, 0, 0),
+        ]);
+
+        Sanctum::actingAs($this->makeStaff());
+
+        $response = $this->getJson('/api/osca-id-vacancies?sort=reuse');
+
+        $response->assertOk()
+            ->assertJsonPath('recommended.oscaId', 'VAC-DEL-OLD')
+            ->assertJsonPath('data.0.oscaId', 'VAC-DEL-OLD')
+            ->assertJsonPath('data.1.oscaId', 'VAC-DEL-NEW')
+            ->assertJsonPath('data.2.oscaId', 'VAC-DEC-OLD')
+            ->assertJsonPath('data.3.oscaId', 'VAC-DEC-NEW');
+    }
+
     public function test_available_ids_endpoint_is_limited_to_staff_and_admin(): void
     {
         Sanctum::actingAs($this->makeSenior(['osca_id' => 'VAC-SENIOR']));

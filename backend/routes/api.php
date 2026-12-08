@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\BackgroundJobController;
 use App\Http\Controllers\Api\BackupController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\OscaIdVacancyController;
+use App\Http\Controllers\Api\BirthdayCalendarController;
 
 /*
 |--------------------------------------------------------------------------
@@ -90,6 +91,13 @@ Route::middleware(['auth:sanctum', 'role:Admin'])->group(function () {
     // Backup
     Route::get('/backup/export', [BackupController::class, 'export']);
     Route::post('/backup/import', [BackupController::class, 'import']);
+
+    // Senior Birthday Calendar (Admin only)
+    Route::get('/birthdays/month', [BirthdayCalendarController::class, 'month']);
+    Route::get('/birthdays/day', [BirthdayCalendarController::class, 'day']);
+    Route::get('/birthdays/upcoming', [BirthdayCalendarController::class, 'upcoming']);
+    Route::patch('/birthdays/greetings/{seniorId}', [BirthdayCalendarController::class, 'updateGreeting'])->whereNumber('seniorId');
+    Route::get('/birthdays/export', [BirthdayCalendarController::class, 'export']);
 });
 
 // ----------------------------------------------------------------------
@@ -102,6 +110,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Auth
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+    Route::patch('/me/theme', [AuthController::class, 'updateThemePreference']);
     Route::post('/change-password', [AuthController::class, 'changePassword']);
 
     // Senior self-service: own record + own update requests

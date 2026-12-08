@@ -62,6 +62,7 @@ class AuthController extends Controller
                     'email' => $user->email,
                     'role' => $user->role,
                     'barangay_assignment' => $user->barangay_assignment,
+                    'theme_preference' => $user->theme_preference ?? 'system',
                 ],
                 'token' => $token,
             ]);
@@ -92,6 +93,7 @@ class AuthController extends Controller
                     'barangay' => $senior->barangay,
                     'idPhoto' => $senior->profile_photo_path ? '/api/storage/profiles/' . basename($senior->profile_photo_path) : null,
                     'force_password_change' => (bool) $senior->force_password_change,
+                    'theme_preference' => $senior->theme_preference ?? 'system',
                 ],
                 'token' => $token,
             ]);
@@ -116,6 +118,7 @@ class AuthController extends Controller
                 'email' => $user->email,
                 'role' => $user->role,
                 'barangay' => $user->barangay_assignment,
+                'theme_preference' => $user->theme_preference ?? 'system',
             ]);
         }
 
@@ -126,6 +129,7 @@ class AuthController extends Controller
                 'role' => 'Senior',
                 'barangay' => $user->barangay,
                 'force_password_change' => (bool) $user->force_password_change,
+                'theme_preference' => $user->theme_preference ?? 'system',
             ]);
         }
 
@@ -181,6 +185,30 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Password changed successfully.',
+        ]);
+    }
+
+    /**
+     * Persist the authenticated account's UI theme preference across devices.
+     */
+    public function updateThemePreference(Request $request)
+    {
+        $validated = $request->validate([
+            'theme_preference' => 'required|string|in:light,dark,system,auto',
+        ]);
+
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['error' => 'Unauthenticated'], 401);
+        }
+
+        $user->update([
+            'theme_preference' => $validated['theme_preference'],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'theme_preference' => $validated['theme_preference'],
         ]);
     }
 }

@@ -20,7 +20,7 @@ export const Popover: React.FC<PopoverProps> = ({
   children,
   ...rest
 }) => {
-  const { mounted, state } = usePresence(open, DURATION.fast);
+  const { mounted, state } = usePresence(open, DURATION.base);
   if (!mounted) return null;
 
   return (

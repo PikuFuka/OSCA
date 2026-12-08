@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+import plugin from 'tailwindcss/plugin.js';
+import { roleColors, paletteBase } from './theme/palette.js';
 
 // Motion tokens live in motion/motion.css (CSS vars) + motion/tokens.ts (JS).
 // Tailwind's duration/easing scales are remapped onto those tokens so every
@@ -33,7 +35,12 @@ const motionEasings = {
 };
 
 export default {
-  darkMode: 'class',
+  // `dark:` variants match either `.dark` or `[data-theme="dark"]` on <html>,
+  // apply on screen only (print stays light), and skip `.force-light` scopes.
+  darkMode: [
+    'variant',
+    '@media screen { &:is(:where(.dark, [data-theme="dark"]) *):not(.force-light, .force-light *) }',
+  ],
   content: [
     './index.html',
     './App.{js,ts,jsx,tsx}',
@@ -50,6 +57,31 @@ export default {
   theme: {
     transitionDuration: motionDurations,
     transitionTimingFunction: motionEasings,
+    // Role-aware, theme-reactive palettes (see theme/palette.js). Text-like
+    // utilities use the `fg` role, surfaces `bg`, and borders/rings `line`.
+    textColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.fg }),
+    fill: ({ theme }) => ({ none: 'none', ...theme('colors'), ...roleColors.fg }),
+    stroke: ({ theme }) => ({ none: 'none', ...theme('colors'), ...roleColors.fg }),
+    placeholderColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.fg }),
+    caretColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.fg }),
+    accentColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.fg, auto: 'auto' }),
+    textDecorationColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.fg }),
+    backgroundColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.bg }),
+    gradientColorStops: ({ theme }) => ({ ...theme('colors'), ...roleColors.bg }),
+    ringOffsetColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.bg }),
+    boxShadowColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.bg }),
+    borderColor: ({ theme }) => ({
+      ...theme('colors'),
+      ...roleColors.line,
+      DEFAULT: 'rgb(var(--border) / <alpha-value>)',
+    }),
+    divideColor: ({ theme }) => theme('borderColor'),
+    outlineColor: ({ theme }) => ({ ...theme('colors'), ...roleColors.line }),
+    ringColor: ({ theme }) => ({
+      ...theme('colors'),
+      ...roleColors.line,
+      DEFAULT: 'rgb(var(--ring) / <alpha-value>)',
+    }),
     extend: {
       // Press/hover feedback uses the independent `scale` / `translate`
       // properties, so include them in Tailwind's common transition groups.
@@ -63,11 +95,13 @@ export default {
         sans: ['Noto Sans', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
       },
       borderRadius: {
-        'ios': '1.25rem', // Standard iOS card radius (20px)
-        'ios-lg': '2.25rem', // Large iOS card radius (36px)
-        'ios-sm': '0.75rem', // Small iOS element radius (12px)
+        'ios-sm': '0.5rem', // Tier 1: buttons, inputs, compact controls (8px)
+        'ios': '1rem', // Tier 2: standard cards and panels (16px)
+        'ios-lg': '1.5rem', // Tier 3: modals, dialogs, feature cards (24px)
       },
       colors: {
+        // Semantic + brand tokens (fg role by default; utilities above remap).
+        ...roleColors.fg,
         systemGray: {
           1: '#8e8e93',
           2: '#aeaeb2',
@@ -76,7 +110,6 @@ export default {
           5: '#e5e5ea',
           6: '#f2f2f7',
         },
-        systemBlue: '#007aff',
         systemRed: '#ff3b30',
         systemGreen: '#34c759',
       },
@@ -89,5 +122,5 @@ export default {
       }
     },
   },
-  plugins: [],
+  plugins: [plugin(paletteBase)],
 };

@@ -1,12 +1,54 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f3f5f9">
     <title>OSCA Senior Citizen ID System</title>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('theme-preference') || 'system';
+          var resolved = 'light';
+          if (pref === 'dark') {
+            resolved = 'dark';
+          } else if (pref === 'light') {
+            resolved = 'light';
+          } else if (pref === 'auto') {
+            var start = 18;
+            var end = 6;
+            try {
+              var rawSched = localStorage.getItem('theme-schedule');
+              if (rawSched) {
+                var parsed = JSON.parse(rawSched);
+                if (typeof parsed.darkStartHour === 'number') start = ((Math.floor(parsed.darkStartHour) % 24) + 24) % 24;
+                if (typeof parsed.darkEndHour === 'number') end = ((Math.floor(parsed.darkEndHour) % 24) + 24) % 24;
+              }
+            } catch (e) {}
+            var hour = new Date().getHours();
+            var isDark = start === end ? false : (start > end ? (hour >= start || hour < end) : (hour >= start && hour < end));
+            resolved = isDark ? 'dark' : 'light';
+          } else {
+            resolved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          var root = document.documentElement;
+          root.dataset.theme = resolved;
+          if (resolved === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          root.style.colorScheme = resolved;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', resolved === 'dark' ? '#0f1115' : '#f3f5f9');
+          }
+        } catch (e) {}
+      })();
+    </script>
 </head>
-<body class="bg-slate-50 text-slate-900">
+<body class="bg-canvas text-fg">
     <div id="root"></div>
     <div id="modal-root"></div>
 <script type="module" src="/index.tsx"></script>

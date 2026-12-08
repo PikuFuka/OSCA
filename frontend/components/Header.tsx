@@ -1,19 +1,21 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { 
-  User, Menu, LogOut, Settings, ChevronDown, X, Save,
+  User, Menu, LogOut, Settings, ChevronDown, ChevronRight, X, Save,
   Search, Bell, Plus, FileCheck, FileSpreadsheet,
   Printer, DatabaseBackup, UserCircle, Activity,
   UserPlus, CheckCircle2, ShieldAlert,
   MapPin, LayoutDashboard, History, HardDrive,
-  Users, ArrowRight, Command
+  Users, ArrowRight, Command, CircleDot, Loader2, Cake
 } from 'lucide-react';
 import { CurrentUser, ViewType } from '../types';
 import { useBarangays } from '../hooks/useBarangays';
-import { requestsAPI, activityLogsAPI, seniorsAPI } from '../services/api';
+import { requestsAPI, activityLogsAPI, seniorsAPI, authAPI } from '../services/api';
 import { ProfilePhoto } from '../shared/components/ProfilePhoto';
 import { ModalShell, Popover } from '../motion';
 import { SkeletonCircle, SkeletonText } from './Skeleton';
+import { emitToast } from '../utils/toastBus';
+import ThemeToggle from './ThemeToggle';
 
 interface NotificationItem {
   id: string;
@@ -32,6 +34,7 @@ interface SearchResultItem {
   icon: React.ReactNode;
   iconBg: string;
   data?: any;
+  adminOnly?: boolean;
 }
 
 interface HeaderProps {
@@ -43,30 +46,33 @@ interface HeaderProps {
   onSelectSenior?: (senior: any) => void;
 }
 
-const getHeaderContent = (viewTitle: string) => {
+const getHeaderTitle = (viewTitle: string) => {
   const normalized = viewTitle.replace(/_/g, ' ');
-  const map: Record<string, { title: string, subtitle: string }> = {
-    'DASHBOARD': { title: 'Dashboard', subtitle: 'Manage senior citizen registrations, approvals, reports, and member records.' },
-    'ADD MEMBER': { title: 'Registration', subtitle: 'Register a new senior citizen into the system.' },
-    'MEMBER REGISTRY': { title: 'Members', subtitle: 'View and manage all senior citizen records.' },
-    'APPROVAL': { title: 'For Approvals', subtitle: 'Review and approve pending registrations.' },
-    'BATCH PRINT': { title: 'Batch Print', subtitle: 'Print multiple ID cards and documents simultaneously.' },
-    'FINAL REPORT': { title: 'Reports', subtitle: 'Generate and export system reports.' },
-    'ACCOUNT': { title: 'Accounts', subtitle: 'Manage system users and access controls.' },
-    'HISTORY': { title: 'System Logs', subtitle: 'Monitor system activities and audit trails.' },
-    'BACKUP': { title: 'Backup', subtitle: 'Manage database backups and system restoration.' },
-    'USER DASHBOARD': { title: 'Home', subtitle: 'Welcome to your senior citizen portal.' },
-    'USER REVIEW': { title: 'My Record', subtitle: 'View your personal senior citizen record.' },
+  const map: Record<string, string> = {
+    'DASHBOARD': 'Dashboard',
+    'ADD MEMBER': 'Registration',
+    'MEMBER REGISTRY': 'Members',
+    'AVAILABLE IDS': 'Available IDs',
+    'BIRTHDAY CALENDAR': 'Birthday Calendar',
+    'APPROVAL': 'For Approvals',
+    'BATCH PRINT': 'Batch Print',
+    'FINAL REPORT': 'Reports',
+    'ACCOUNT': 'Accounts',
+    'HISTORY': 'System Logs',
+    'BACKUP': 'Backup',
+    'ARCHIVE': 'Archive',
+    'USER DASHBOARD': 'Home',
+    'USER REVIEW': 'My Record',
+    'REVIEW': 'My Record',
   };
-  return map[normalized] || { title: normalized, subtitle: 'View and manage system information.' };
+  return map[normalized] || normalized;
 };
 
-const formatHeaderClock = () => {
-  const now = new Date();
-  return {
-    time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-    date: now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
-  };
+const getUserInitials = (name?: string) => {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 };
 
 const getSeniorDisplayName = (senior: any) => {
@@ -83,50 +89,28 @@ const getSeniorDisplayName = (senior: any) => {
 const PAGE_DIRECTORY: SearchResultItem[] = [
   { id: 'page-dashboard', category: 'page', label: 'Dashboard', sublabel: 'Overview & statistics', icon: <LayoutDashboard size={14} />, iconBg: 'bg-blue-50 text-blue-600', data: ViewType.DASHBOARD },
   { id: 'page-members', category: 'page', label: 'Member Registry', sublabel: 'View all senior citizen records', icon: <Users size={14} />, iconBg: 'bg-indigo-50 text-indigo-600', data: ViewType.MEMBER_REGISTRY },
+  { id: 'page-available-ids', category: 'page', label: 'Available IDs', sublabel: 'View vacant OSCA ID numbers', icon: <CircleDot size={14} />, iconBg: 'bg-sky-50 text-sky-600', data: ViewType.AVAILABLE_IDS },
+  { id: 'page-birthdays', category: 'page', label: 'Birthday Calendar', sublabel: 'Monthly senior birthday calendar', icon: <Cake size={14} />, iconBg: 'bg-amber-50 text-amber-600', data: ViewType.BIRTHDAY_CALENDAR, adminOnly: true },
   { id: 'page-approval', category: 'page', label: 'Approvals', sublabel: 'Review pending registrations', icon: <FileCheck size={14} />, iconBg: 'bg-amber-50 text-amber-600', data: ViewType.APPROVAL },
   { id: 'page-reports', category: 'page', label: 'Reports', sublabel: 'Generate & export reports', icon: <FileSpreadsheet size={14} />, iconBg: 'bg-emerald-50 text-emerald-600', data: ViewType.FINAL_REPORT },
   { id: 'page-batch', category: 'page', label: 'Batch Print', sublabel: 'Print ID cards in bulk', icon: <Printer size={14} />, iconBg: 'bg-violet-50 text-violet-600', data: ViewType.BATCH_PRINT },
   { id: 'page-accounts', category: 'page', label: 'Accounts', sublabel: 'Manage system users', icon: <UserCircle size={14} />, iconBg: 'bg-rose-50 text-rose-600', data: ViewType.ACCOUNT },
-  { id: 'page-history', category: 'page', label: 'System Logs', sublabel: 'Activity & audit trails', icon: <History size={14} />, iconBg: 'bg-slate-100 text-slate-600', data: ViewType.HISTORY },
-  { id: 'page-backup', category: 'page', label: 'Backup', sublabel: 'Database backup & restore', icon: <HardDrive size={14} />, iconBg: 'bg-cyan-50 text-cyan-600', data: ViewType.BACKUP },
+  { id: 'page-history', category: 'page', label: 'System Logs', sublabel: 'Activity & audit trails', icon: <History size={14} />, iconBg: 'bg-slate-100 text-slate-600', data: ViewType.HISTORY, adminOnly: true },
+  { id: 'page-backup', category: 'page', label: 'Backup', sublabel: 'Database backup & restore', icon: <HardDrive size={14} />, iconBg: 'bg-cyan-50 text-cyan-600', data: ViewType.BACKUP, adminOnly: true },
 ];
 
 const ACTION_DIRECTORY: SearchResultItem[] = [
   { id: 'action-register', category: 'action', label: 'Register New Senior', sublabel: 'Go to registration form', icon: <UserPlus size={14} />, iconBg: 'bg-emerald-50 text-emerald-600', data: ViewType.ADD_MEMBER },
   { id: 'action-report', category: 'action', label: 'Generate Report', sublabel: 'Export active members', icon: <FileSpreadsheet size={14} />, iconBg: 'bg-amber-50 text-amber-600', data: ViewType.FINAL_REPORT },
   { id: 'action-print', category: 'action', label: 'Print Batch IDs', sublabel: 'Batch print ID cards', icon: <Printer size={14} />, iconBg: 'bg-violet-50 text-violet-600', data: ViewType.BATCH_PRINT },
-  { id: 'action-backup', category: 'action', label: 'Backup Database', sublabel: 'Create database backup', icon: <DatabaseBackup size={14} />, iconBg: 'bg-cyan-50 text-cyan-600', data: ViewType.BACKUP },
+  { id: 'action-backup', category: 'action', label: 'Backup Database', sublabel: 'Create database backup', icon: <DatabaseBackup size={14} />, iconBg: 'bg-cyan-50 text-cyan-600', data: ViewType.BACKUP, adminOnly: true },
 ];
-
-const HeaderClock: React.FC = React.memo(() => {
-  const [clock, setClock] = useState(formatHeaderClock);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const next = formatHeaderClock();
-      setClock(prev => (prev.time === next.time && prev.date === next.date ? prev : next));
-    }, 15000);
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <div className="hidden xl:flex items-center gap-4 pr-5 border-r border-slate-200">
-      <div className="flex flex-col items-end justify-center h-full">
-        <p className="text-[13px] font-bold text-slate-800 tracking-tight leading-none mb-1">
-          {clock.time}
-        </p>
-        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">
-          {clock.date}
-        </p>
-      </div>
-    </div>
-  );
-});
 
 const HeaderSearch: React.FC<{
   setView?: (view: ViewType) => void;
   onSelectSenior?: (senior: any) => void;
-}> = React.memo(({ setView, onSelectSenior }) => {
+  userRole?: CurrentUser['role'];
+}> = React.memo(({ setView, onSelectSenior, userRole }) => {
   const barangays = useBarangays();
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -194,17 +178,27 @@ const HeaderSearch: React.FC<{
     return barangays.filter(b => b.toLowerCase().includes(q)).slice(0, 5);
   }, [searchQuery, barangays]);
 
+  const allowedPages = useMemo(
+    () => PAGE_DIRECTORY.filter(p => !p.adminOnly || userRole === 'Admin'),
+    [userRole]
+  );
+
+  const allowedActions = useMemo(
+    () => ACTION_DIRECTORY.filter(a => !a.adminOnly || userRole === 'Admin'),
+    [userRole]
+  );
+
   const filteredPages = useMemo(() => {
-    if (searchQuery.length < 1) return PAGE_DIRECTORY;
+    if (searchQuery.length < 1) return allowedPages;
     const q = searchQuery.toLowerCase();
-    return PAGE_DIRECTORY.filter(p => p.label.toLowerCase().includes(q) || (p.sublabel || '').toLowerCase().includes(q));
-  }, [searchQuery]);
+    return allowedPages.filter(p => p.label.toLowerCase().includes(q) || (p.sublabel || '').toLowerCase().includes(q));
+  }, [searchQuery, allowedPages]);
 
   const filteredActions = useMemo(() => {
-    if (searchQuery.length < 1) return ACTION_DIRECTORY;
+    if (searchQuery.length < 1) return allowedActions;
     const q = searchQuery.toLowerCase();
-    return ACTION_DIRECTORY.filter(a => a.label.toLowerCase().includes(q) || (a.sublabel || '').toLowerCase().includes(q));
-  }, [searchQuery]);
+    return allowedActions.filter(a => a.label.toLowerCase().includes(q) || (a.sublabel || '').toLowerCase().includes(q));
+  }, [searchQuery, allowedActions]);
 
   const { allFlatResults, indexById } = useMemo(() => {
     const results: SearchResultItem[] = [];
@@ -300,11 +294,17 @@ const HeaderSearch: React.FC<{
   }, [isSearchFocused, allFlatResults, activeResultIndex, handleSelectResult]);
 
   return (
-    <div className="flex-1 max-w-2xl px-6 lg:px-12 hidden lg:flex" ref={searchRef}>
+    <div className="hidden lg:flex w-full max-w-[360px] xl:max-w-[420px] shrink-0" ref={searchRef}>
       <div className="relative w-full">
-        <div className={`flex items-center w-full bg-slate-50 border transition-[border-color,background-color,box-shadow] duration-200 rounded-2xl overflow-hidden shadow-sm group ${isSearchFocused ? 'border-systemBlue/50 ring-4 ring-systemBlue/5 bg-white' : 'border-slate-200/80 hover:border-slate-300'}`}>
-          <div className={`pl-4 pr-3 transition-colors ${isSearchFocused ? 'text-systemBlue' : 'text-slate-400 group-hover:text-slate-500'}`}>
-            <Search size={18} strokeWidth={2.5} />
+        <div
+          className={`flex items-center w-full h-9 rounded-full border transition-[border-color,background-color,box-shadow] duration-200 overflow-hidden group ${
+            isSearchFocused
+              ? 'bg-surface dark:bg-surface-elevated border-systemBlue/50 ring-[3px] ring-systemBlue/12'
+              : 'bg-slate-50 dark:bg-canvas/75 border-line dark:border-line/80 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-100/70 dark:hover:bg-canvas/95'
+          }`}
+        >
+          <div className={`pl-3.5 pr-2 transition-colors ${isSearchFocused ? 'text-primary' : 'text-slate-500 dark:text-slate-400 group-hover:text-fg'}`}>
+            <Search size={14.5} strokeWidth={2.2} />
           </div>
           <input
             ref={searchInputRef}
@@ -313,31 +313,45 @@ const HeaderSearch: React.FC<{
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder="Search people, barangay, pages..."
-            className="w-full bg-transparent border-none outline-none py-2.5 text-[13px] font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-medium"
+            data-focus-ring="none"
+            className="w-full bg-transparent border-none outline-none focus:outline-none focus-visible:outline-none py-1 text-[13px] font-medium text-fg placeholder:text-slate-500 dark:placeholder:text-slate-400"
             onFocus={() => setIsSearchFocused(true)}
           />
-          <div className="pr-4 flex gap-1">
-            <kbd className="hidden xl:inline-flex items-center justify-center px-2 py-1 text-[10px] font-bold text-slate-400 bg-slate-100 rounded-md border border-slate-200 shadow-[0_1px_0_rgba(0,0,0,0.05)]">Ctrl</kbd>
-            <kbd className="hidden xl:inline-flex items-center justify-center px-2 py-1 text-[10px] font-bold text-slate-400 bg-slate-100 rounded-md border border-slate-200 shadow-[0_1px_0_rgba(0,0,0,0.05)]">K</kbd>
-          </div>
+          {searchQuery ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearchQuery('');
+                searchInputRef.current?.focus();
+              }}
+              className="mr-2 w-5 h-5 rounded-full flex items-center justify-center text-muted hover:text-fg hover:bg-slate-200/70 dark:hover:bg-surface-elevated transition-colors shrink-0"
+            >
+              <X size={12} strokeWidth={2.4} />
+            </button>
+          ) : (
+            <kbd className="hidden xl:inline-flex items-center h-5 px-2 mr-2 rounded-full bg-surface/90 dark:bg-surface-elevated border border-line/80 text-[10px] font-semibold tracking-tight text-muted shrink-0 select-none">
+              Ctrl K
+            </kbd>
+          )}
         </div>
 
         {/* Search Directory / Command Palette */}
         <Popover
           open={isSearchFocused}
           origin="top center"
-          className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-200/80 rounded-[18px] shadow-xl shadow-slate-200/50 py-2 z-50 overflow-hidden flex flex-col max-h-[460px]"
+          className="absolute top-full left-0 right-0 mt-2.5 bg-surface border border-line rounded-2xl shadow-xl shadow-slate-900/10 py-2 z-50 overflow-hidden flex flex-col max-h-[460px]"
         >
           {searchQuery.length === 0 ? (
             <div className="flex flex-col">
-              <div className="px-4 pt-3 pb-2 flex items-center gap-2 text-slate-400">
+              <div className="px-4 pt-3 pb-2 flex items-center gap-2 text-slate-500">
                 <Command size={14} />
                 <p className="text-[12px] font-medium">Search people, barangays, or navigate anywhere...</p>
               </div>
 
               <div className="overflow-y-auto no-scrollbar flex flex-col">
-                <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10">Quick Navigation</span>
-                {PAGE_DIRECTORY.slice(0, 4).map((item) => (
+                <span className="px-4 py-2 text-[11px] font-bold text-slate-600 uppercase tracking-wider bg-slate-50 border-y border-slate-100 sticky top-0 z-10">Quick Navigation</span>
+                {allowedPages.slice(0, 4).map((item) => (
                   <button
                     key={item.id}
                     onClick={() => handleSelectResult(item)}
@@ -372,18 +386,18 @@ const HeaderSearch: React.FC<{
               )}
 
               {!isSearching && searchQuery.length > 1 && allFlatResults.length === 0 && (
-                <div className="px-4 py-6 flex flex-col items-center justify-center gap-2 text-slate-400 motion-state-in">
+                <div className="px-4 py-6 flex flex-col items-center justify-center gap-2 text-slate-500 motion-state-in">
                   <Search size={20} strokeWidth={2} />
-                  <p className="text-[12px] font-semibold">No results for "{searchQuery}"</p>
-                  <p className="text-[11px] font-medium">Try a different keyword or name</p>
+                  <p className="text-[12px] font-semibold text-slate-700">No results for "{searchQuery}"</p>
+                  <p className="text-[11px] font-medium text-slate-500">Try a different keyword or name</p>
                 </div>
               )}
 
               {searchResults.length > 0 && (
                 <div className="flex flex-col pb-1">
-                  <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
-                    <User size={10} /> People
-                    <span className="ml-auto text-[9px] font-bold text-slate-300 normal-case">{searchResults.length} found</span>
+                  <span className="px-4 py-2 text-[11px] font-bold text-slate-600 uppercase tracking-wider bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
+                    <User size={11} /> People
+                    <span className="ml-auto text-[11px] font-semibold text-slate-500 normal-case">{searchResults.length} found</span>
                   </span>
                   {searchResults.map(senior => {
                     const itemId = `person-${senior.id}`;
@@ -427,9 +441,9 @@ const HeaderSearch: React.FC<{
 
               {matchedBarangays.length > 0 && (
                 <div className="flex flex-col pb-1">
-                  <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
-                    <MapPin size={10} /> Barangays
-                    <span className="ml-auto text-[9px] font-bold text-slate-300 normal-case">{matchedBarangays.length} match</span>
+                  <span className="px-4 py-2 text-[11px] font-bold text-slate-600 uppercase tracking-wider bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
+                    <MapPin size={11} /> Barangays
+                    <span className="ml-auto text-[11px] font-semibold text-slate-500 normal-case">{matchedBarangays.length} match</span>
                   </span>
                   {matchedBarangays.map(b => {
                     const itemId = `barangay-${b}`;
@@ -462,8 +476,8 @@ const HeaderSearch: React.FC<{
 
               {filteredActions.length > 0 && (
                 <div className="flex flex-col pb-1">
-                  <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
-                    <Plus size={10} /> Quick Actions
+                  <span className="px-4 py-2 text-[11px] font-bold text-slate-600 uppercase tracking-wider bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
+                    <Plus size={11} /> Quick Actions
                   </span>
                   {filteredActions.map(action => {
                     const isActive = indexById.get(action.id) === activeResultIndex;
@@ -491,8 +505,8 @@ const HeaderSearch: React.FC<{
 
               {filteredPages.length > 0 && (
                 <div className="flex flex-col pb-1">
-                  <span className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
-                    <LayoutDashboard size={10} /> Pages
+                  <span className="px-4 py-2 text-[11px] font-bold text-slate-600 uppercase tracking-wider bg-slate-50 border-y border-slate-100 sticky top-0 z-10 flex items-center gap-1.5">
+                    <LayoutDashboard size={11} /> Pages
                   </span>
                   {filteredPages.map(page => {
                     const isActive = indexById.get(page.id) === activeResultIndex;
@@ -520,10 +534,10 @@ const HeaderSearch: React.FC<{
             </div>
           )}
 
-          <div className="px-4 py-2 border-t border-slate-100 flex items-center gap-3 text-[10px] font-semibold text-slate-400">
-            <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 bg-slate-100 rounded text-[9px] font-bold border border-slate-200">↑↓</kbd> Navigate</span>
-            <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 bg-slate-100 rounded text-[9px] font-bold border border-slate-200">↵</kbd> Select</span>
-            <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 bg-slate-100 rounded text-[9px] font-bold border border-slate-200">Esc</kbd> Close</span>
+          <div className="px-4 py-2 border-t border-slate-100 flex items-center gap-3 text-[11px] font-semibold text-slate-500">
+            <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-bold text-slate-600 border border-slate-200">↑↓</kbd> Navigate</span>
+            <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-bold text-slate-600 border border-slate-200">↵</kbd> Select</span>
+            <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-bold text-slate-600 border border-slate-200">Esc</kbd> Close</span>
           </div>
         </Popover>
       </div>
@@ -541,18 +555,42 @@ const HeaderSettingsModal: React.FC<{
     newPassword: '',
     confirmPassword: ''
   });
+  const [saving, setSaving] = useState(false);
 
-  const handleSettingsSave = (e: React.FormEvent) => {
+  const handleSettingsSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      alert("New passwords do not match.");
+    if (!passwordForm.currentPassword.trim()) {
+      emitToast('Please enter your current password.', 'error');
       return;
     }
-    setTimeout(() => {
-      alert("Account settings updated successfully.");
-      onClose();
+    if (passwordForm.newPassword.length < 8) {
+      emitToast('New password must be at least 8 characters.', 'error');
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      emitToast('New passwords do not match.', 'error');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await authAPI.changePassword(
+        passwordForm.currentPassword,
+        passwordForm.newPassword,
+        passwordForm.confirmPassword
+      );
+      emitToast('Account password updated successfully.', 'success');
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    }, 500);
+      onClose();
+    } catch (error: any) {
+      console.error('Failed to update account password:', error);
+      const message =
+        error?.response?.data?.message ||
+        'Unable to update password. Please verify your current password and try again.';
+      emitToast(message, 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -562,7 +600,7 @@ const HeaderSettingsModal: React.FC<{
       closeOnBackdrop
       ariaLabel="Preferences"
       backdropClassName="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45"
-      panelClassName="bg-white rounded-[24px] w-full max-w-lg p-6 md:p-8 shadow-2xl"
+      panelClassName="bg-surface rounded-[24px] w-full max-w-lg p-6 md:p-8 shadow-2xl border border-line"
     >
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-4">
@@ -571,14 +609,14 @@ const HeaderSettingsModal: React.FC<{
           </div>
           <div>
             <h2 className="text-[20px] font-bold text-slate-900 tracking-tight leading-none mb-1">Preferences</h2>
-            <p className="text-[13px] font-medium text-slate-500">Manage your system settings</p>
+            <p className="text-[13px] font-medium text-slate-600">Manage your system settings</p>
           </div>
         </div>
         <button
           type="button"
           aria-label="Close preferences"
           onClick={onClose}
-          className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400 hover:text-slate-600"
+          className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-500 hover:text-slate-700"
         >
           <X size={20} strokeWidth={2.5} />
         </button>
@@ -586,31 +624,43 @@ const HeaderSettingsModal: React.FC<{
 
       <div className="space-y-8">
         <div className="space-y-3">
-          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Professional Identity</h3>
-          <div className="bg-slate-50/50 rounded-[16px] p-5 border border-slate-200/60 space-y-3.5">
+          <h3 className="text-[11px] font-bold text-slate-600 uppercase tracking-wider pl-1">Professional Identity</h3>
+          <div className="bg-slate-50/50 rounded-2xl p-5 border border-slate-200/60 space-y-3.5">
             <div className="flex justify-between items-center">
-              <span className="text-[13px] font-medium text-slate-500">Legal Name</span>
+              <span className="text-[13px] font-medium text-slate-600">Legal Name</span>
               <span className="text-[13px] font-bold text-slate-900">{currentUser.name}</span>
             </div>
             <div className="h-[1px] bg-slate-200/60"></div>
             <div className="flex justify-between items-center">
-              <span className="text-[13px] font-medium text-slate-500">System Identifier</span>
+              <span className="text-[13px] font-medium text-slate-600">System Identifier</span>
               <span className="text-[13px] font-bold text-slate-900 lowercase">{currentUser.email}</span>
             </div>
             <div className="h-[1px] bg-slate-200/60"></div>
             <div className="flex justify-between items-center">
-              <span className="text-[13px] font-medium text-slate-500">Authorization Tier</span>
-              <span className="px-2.5 py-1 bg-slate-100 rounded-md text-[10px] font-bold text-slate-700 uppercase tracking-wider">{currentUser.role}</span>
+              <span className="text-[13px] font-medium text-slate-600">Authorization Tier</span>
+              <span className="px-2.5 py-1 bg-slate-100 rounded-md text-[11px] font-bold text-slate-700 uppercase tracking-wider">{currentUser.role}</span>
             </div>
           </div>
         </div>
 
         <div className="space-y-3">
-          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Security Update</h3>
-          <form onSubmit={handleSettingsSave} className="bg-slate-50/50 rounded-[16px] p-5 border border-slate-200/60 space-y-4">
+          <h3 className="text-[11px] font-bold text-slate-600 uppercase tracking-wider pl-1">Appearance</h3>
+          <div className="bg-slate-50/50 rounded-2xl p-4 border border-slate-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-bold text-slate-900">Color Theme</p>
+              <p className="text-[11px] font-medium text-slate-500">Syncs automatically across devices</p>
+            </div>
+            <ThemeToggle variant="segmented" />
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h3 className="text-[11px] font-bold text-slate-600 uppercase tracking-wider pl-1">Security Update</h3>
+          <form onSubmit={handleSettingsSave} className="bg-slate-50/50 rounded-2xl p-5 border border-slate-200/60 space-y-4">
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide ml-1">Current Password</label>
+              <label htmlFor="pref-current-password" className="text-[11px] font-bold text-slate-600 uppercase tracking-wider ml-1 block">Current Password</label>
               <input
+                id="pref-current-password"
                 type="password"
                 value={passwordForm.currentPassword}
                 onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
@@ -621,8 +671,9 @@ const HeaderSettingsModal: React.FC<{
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide ml-1">New Password</label>
+                <label htmlFor="pref-new-password" className="text-[11px] font-bold text-slate-600 uppercase tracking-wider ml-1 block">New Password</label>
                 <input
+                  id="pref-new-password"
                   type="password"
                   value={passwordForm.newPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
@@ -631,8 +682,9 @@ const HeaderSettingsModal: React.FC<{
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide ml-1">Confirm New</label>
+                <label htmlFor="pref-confirm-password" className="text-[11px] font-bold text-slate-600 uppercase tracking-wider ml-1 block">Confirm New</label>
                 <input
+                  id="pref-confirm-password"
                   type="password"
                   value={passwordForm.confirmPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
@@ -644,10 +696,20 @@ const HeaderSettingsModal: React.FC<{
 
             <button
               type="submit"
-              className="w-full py-3 mt-2 flex items-center justify-center gap-2 bg-systemBlue hover:bg-blue-600 text-white text-[13px] font-bold rounded-xl transition-colors shadow-[0_2px_10px_rgba(0,122,255,0.2)]"
+              disabled={saving}
+              className="w-full py-3 mt-2 flex items-center justify-center gap-2 bg-systemBlue hover:bg-blue-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-[13px] font-bold rounded-xl transition-colors shadow-[0_2px_10px_rgba(0,122,255,0.2)]"
             >
-              <Save size={16} strokeWidth={2.5} />
-              Commit Security Changes
+              {saving ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Saving Changes...
+                </>
+              ) : (
+                <>
+                  <Save size={16} strokeWidth={2.5} />
+                  Commit Security Changes
+                </>
+              )}
             </button>
           </form>
         </div>
@@ -732,7 +794,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
   };
 
-  const { title } = getHeaderContent(viewTitle);
+  const title = getHeaderTitle(viewTitle);
 
   // Only bind outside-click & Escape listeners while a header dropdown is open.
   useEffect(() => {
@@ -759,89 +821,108 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
     setOpenDropdown(prev => (prev === name ? null : name));
   };
 
+  const homeView = currentUser.role === 'Senior' ? ViewType.USER_DASHBOARD : ViewType.DASHBOARD;
+
+  const userInitials = getUserInitials(currentUser.name);
+
   return (
-    <header className="bg-white border-b border-slate-200/80 h-[88px] flex items-center justify-between px-4 md:px-8 sticky top-0 z-40 no-print">
+    <div className="px-3.5 sm:px-4 md:px-6 lg:px-8 pt-3 md:pt-3.5 lg:pt-4 pb-1 shrink-0 z-30 md:z-40 no-print">
+      <header className="max-w-7xl mx-auto w-full h-[52px] rounded-full border floating-pill-surface flex items-center justify-between gap-2 md:gap-3 px-2 sm:px-2.5 relative no-print">
 
-      {/* Left Section: Context */}
-      <div className="flex items-center gap-5 shrink-0">
-        <button
-          onClick={toggleSidebar}
-          aria-label="Toggle navigation menu"
-          className="p-2.5 hover:bg-slate-100 rounded-xl transition-colors duration-200 text-slate-500 hover:text-slate-900 md:hidden"
-        >
-          <Menu size={22} />
-        </button>
+        {/* Left: Navigation context on one crisp baseline (balanced flex-1 for dead-center search) */}
+        <div className="flex items-center gap-2 min-w-0 lg:flex-1">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label="Toggle navigation menu"
+            className="w-9 h-9 flex items-center justify-center hover:bg-slate-100/90 dark:hover:bg-surface-elevated rounded-full transition-colors duration-fast text-muted hover:text-fg md:hidden shrink-0"
+          >
+            <Menu size={18} />
+          </button>
 
-        <div className="hidden md:flex flex-col">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 tracking-wide mb-1">
-            <span className="hover:text-slate-600 cursor-pointer transition-colors">Home</span>
-            <span>/</span>
-            <span className="text-systemBlue">{title}</span>
-          </div>
-          <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-none">
+          {/* Mobile page title */}
+          <h1 className="md:hidden text-[14px] font-semibold text-fg tracking-tight truncate max-w-[165px] sm:max-w-[240px]">
             {title}
           </h1>
+
+          {/* Desktop single-line breadcrumb + title */}
+          <nav aria-label="Breadcrumb" className="hidden md:flex items-center gap-1.5 pl-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setView?.(homeView)}
+              className="text-[13px] font-medium text-muted hover:text-fg cursor-pointer transition-colors shrink-0"
+            >
+              Home
+            </button>
+            <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" className="text-slate-400 dark:text-slate-600 shrink-0" />
+            <h1 className="text-[14px] font-semibold text-fg tracking-tight leading-none truncate">
+              {title}
+            </h1>
+          </nav>
         </div>
-      </div>
 
-      {/* Center Section: Universal Search (isolated in React.memo) */}
-      <HeaderSearch setView={setView} onSelectSenior={onSelectSenior} />
+        {/* Center: Dead-center universal search pill */}
+        <HeaderSearch setView={setView} onSelectSenior={onSelectSenior} userRole={currentUser.role} />
 
-      {/* Right Section: Utilities & Profile */}
-      <div className="flex items-center gap-4 shrink-0" ref={menuRef}>
-
-        {/* Date & Time */}
-        <HeaderClock />
-
-        {/* Utilities */}
-        <div className="flex items-center gap-1.5">
+        {/* Right: Actions & Profile */}
+        <div className="flex items-center justify-end gap-1 lg:flex-1 shrink-0" ref={menuRef}>
           {/* Quick Actions */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => toggleDropdown('quick')}
               aria-label="Quick actions"
               aria-expanded={openDropdown === 'quick'}
-              className={`p-2.5 rounded-xl transition-[background-color,color,box-shadow] duration-200 ${openDropdown === 'quick' ? 'bg-systemBlue/10 text-systemBlue shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-fast ${
+                openDropdown === 'quick'
+                  ? 'bg-systemBlue text-white'
+                  : 'bg-systemBlue/10 text-primary hover:bg-systemBlue/15 dark:bg-systemBlue/15 dark:hover:bg-systemBlue/25'
+              }`}
             >
-              <Plus size={20} strokeWidth={2.5} />
+              <Plus size={17} strokeWidth={2.4} />
             </button>
             <Popover
               open={openDropdown === 'quick'}
               origin="top right"
-              className="absolute right-0 top-full mt-2 w-[min(224px,calc(100vw-2rem))] bg-white border border-slate-200/80 rounded-[16px] shadow-xl shadow-slate-200/40 py-2 z-50"
+              className="absolute right-0 top-full mt-2.5 w-[min(224px,calc(100vw-2rem))] bg-surface border border-line rounded-2xl shadow-xl shadow-slate-900/10 p-1.5 z-50 space-y-0.5"
             >
-              <div className="px-4 py-2 border-b border-slate-100 mb-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Quick Actions</span>
-              </div>
-              <button onClick={() => handleQuickAction(ViewType.ADD_MEMBER)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-systemBlue transition-colors">
-                <UserPlus size={16} /> Register Senior
+              <button onClick={() => handleQuickAction(ViewType.ADD_MEMBER)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-slate-700 hover:bg-slate-100/80 dark:hover:bg-surface-elevated hover:text-systemBlue transition-colors">
+                <UserPlus size={15} /> Register Senior
               </button>
-              <button onClick={() => handleQuickAction(ViewType.APPROVAL)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-systemBlue transition-colors">
-                <FileCheck size={16} /> Approve Applications
+              <button onClick={() => handleQuickAction(ViewType.APPROVAL)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-slate-700 hover:bg-slate-100/80 dark:hover:bg-surface-elevated hover:text-systemBlue transition-colors">
+                <FileCheck size={15} /> Approve Applications
               </button>
-              <button onClick={() => handleQuickAction(ViewType.FINAL_REPORT)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-systemBlue transition-colors">
-                <FileSpreadsheet size={16} /> Generate Report
+              <button onClick={() => handleQuickAction(ViewType.FINAL_REPORT)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-slate-700 hover:bg-slate-100/80 dark:hover:bg-surface-elevated hover:text-systemBlue transition-colors">
+                <FileSpreadsheet size={15} /> Generate Report
               </button>
-              <button onClick={() => handleQuickAction(ViewType.BATCH_PRINT)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-systemBlue transition-colors">
-                <Printer size={16} /> Print Batch IDs
+              <button onClick={() => handleQuickAction(ViewType.BATCH_PRINT)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-slate-700 hover:bg-slate-100/80 dark:hover:bg-surface-elevated hover:text-systemBlue transition-colors">
+                <Printer size={15} /> Print Batch IDs
               </button>
-              <button onClick={() => handleQuickAction(ViewType.BACKUP)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-systemBlue transition-colors">
-                <DatabaseBackup size={16} /> Backup Database
+              <button onClick={() => handleQuickAction(ViewType.BACKUP)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-slate-700 hover:bg-slate-100/80 dark:hover:bg-surface-elevated hover:text-systemBlue transition-colors">
+                <DatabaseBackup size={15} /> Backup Database
               </button>
             </Popover>
           </div>
 
+          {/* Theme switcher */}
+          <ThemeToggle shape="pill" />
+
           {/* Notifications */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => toggleDropdown('notifications')}
               aria-label="Notifications"
               aria-expanded={openDropdown === 'notifications'}
-              className={`relative p-2.5 rounded-xl transition-[background-color,color,box-shadow] duration-200 ${openDropdown === 'notifications' ? 'bg-systemBlue/10 text-systemBlue shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}
+              className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-fast ${
+                openDropdown === 'notifications'
+                  ? 'bg-systemBlue/10 text-primary'
+                  : 'text-muted hover:bg-slate-100/90 dark:hover:bg-surface-elevated hover:text-fg'
+              }`}
             >
-              <Bell size={20} strokeWidth={2.5} />
+              <Bell size={16.5} strokeWidth={2.2} />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full border-2 border-white px-1">
+                <span className="absolute top-1 right-1 min-w-[15px] h-[15px] bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full ring-2 ring-surface px-0.5 leading-none tabular-nums">
                   {unreadCount}
                 </span>
               )}
@@ -849,24 +930,25 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
             <Popover
               open={openDropdown === 'notifications'}
               origin="top right"
-              className="absolute right-0 top-full mt-2 w-[min(340px,calc(100vw-2rem))] bg-white border border-slate-200/80 rounded-[18px] shadow-xl shadow-slate-200/40 py-2 z-50"
+              className="absolute right-0 top-full mt-2.5 w-[min(330px,calc(100vw-2rem))] bg-surface border border-line rounded-2xl shadow-xl shadow-slate-900/10 py-1.5 z-50"
             >
-              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between mb-1">
-                <span className="text-[13px] font-bold text-slate-900">Notifications</span>
+              <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
+                <span className="text-[13px] font-semibold text-fg">Notifications</span>
                 {unreadCount > 0 && (
-                  <button type="button" onClick={markAllAsRead} className="text-[11px] font-semibold text-systemBlue cursor-pointer hover:underline">Mark all read</button>
+                  <button type="button" onClick={markAllAsRead} className="text-[11px] font-semibold text-primary cursor-pointer hover:underline">Mark all read</button>
                 )}
               </div>
 
               <div className="max-h-[300px] overflow-y-auto no-scrollbar flex flex-col">
                 {notifications.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-slate-500 text-sm motion-state-in">No notifications</div>
+                  <div className="px-4 py-8 text-center text-muted text-sm motion-state-in">No notifications</div>
                 ) : (
                   notifications.map(notification => (
                     <button
+                      type="button"
                       key={notification.id}
                       onClick={() => markAsRead(notification.id)}
-                      className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors relative ${notification.isRead ? 'opacity-70 hover:bg-slate-50' : 'bg-slate-50/50 hover:bg-slate-50'}`}
+                      className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors relative ${notification.isRead ? 'opacity-75 hover:bg-slate-50' : 'bg-slate-50/50 hover:bg-slate-50'}`}
                     >
                       {!notification.isRead && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-systemBlue rounded-r-full"></div>}
 
@@ -874,7 +956,7 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                         notification.type === 'approval' ? 'bg-systemBlue/10 text-systemBlue' :
                         notification.type === 'registration' ? 'bg-emerald-500/10 text-emerald-600' :
                         notification.type === 'alert' ? 'bg-amber-500/10 text-amber-600' :
-                        'bg-slate-100 text-slate-500'
+                        'bg-slate-100 text-slate-600'
                       }`}>
                         {notification.type === 'approval' && <FileCheck size={14} />}
                         {notification.type === 'registration' && <UserPlus size={14} />}
@@ -883,93 +965,140 @@ const Header: React.FC<HeaderProps> = ({ viewTitle, toggleSidebar, currentUser, 
                       </div>
 
                       <div className="flex flex-col">
-                        <span className={`text-[13px] text-slate-800 ${notification.isRead ? 'font-medium' : 'font-semibold'}`}>{notification.title}</span>
-                        <span className="text-[11px] font-medium text-slate-500 mt-0.5">{notification.message}</span>
-                        <span className={`text-[10px] mt-1 ${notification.isRead ? 'text-slate-400 font-medium' : 'text-systemBlue font-bold'}`}>{notification.time}</span>
+                        <span className={`text-[13px] text-fg ${notification.isRead ? 'font-medium' : 'font-semibold'}`}>{notification.title}</span>
+                        <span className="text-[11px] font-medium text-muted mt-0.5">{notification.message}</span>
+                        <span className={`text-[11px] mt-1 ${notification.isRead ? 'text-slate-500 font-medium' : 'text-primary font-semibold'}`}>{notification.time}</span>
                       </div>
                     </button>
                   ))
                 )}
               </div>
 
-              <div className="px-4 py-2 border-t border-slate-100 mt-1">
-                <button className="w-full text-center text-[12px] font-bold text-slate-500 hover:text-slate-700 transition-colors">View all notifications</button>
+              <div className="px-4 py-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenDropdown(null);
+                    if (currentUser.role === 'Admin') {
+                      setView?.(ViewType.HISTORY);
+                    } else if (currentUser.role === 'Staff') {
+                      setView?.(ViewType.APPROVAL);
+                    } else {
+                      markAllAsRead();
+                    }
+                  }}
+                  className="w-full text-center text-[12px] font-semibold text-muted hover:text-primary transition-colors"
+                >
+                  View all
+                </button>
               </div>
+            </Popover>
+          </div>
+
+          <span aria-hidden="true" className="h-4 w-px bg-line/80 mx-1 hidden sm:block" />
+
+          {/* Clean Profile Trigger */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => toggleDropdown('profile')}
+              aria-expanded={openDropdown === 'profile'}
+              className={`h-9 flex items-center gap-2 cursor-pointer p-1 md:pr-2.5 rounded-full transition-colors duration-fast text-left ${
+                openDropdown === 'profile'
+                  ? 'bg-slate-100/90 dark:bg-surface-elevated'
+                  : 'hover:bg-slate-100/80 dark:hover:bg-surface-elevated/80'
+              }`}
+            >
+              <div className="h-7 w-7 rounded-full bg-systemBlue/10 dark:bg-systemBlue/20 border border-systemBlue/20 dark:border-systemBlue/30 flex items-center justify-center overflow-hidden shrink-0">
+                {currentUser.idPhoto ? (
+                  <ProfilePhoto
+                    src={currentUser.idPhoto}
+                    name={currentUser.name}
+                    fallback={
+                      <span aria-hidden="true" className="text-[11px] font-bold tracking-tight text-primary">
+                        {userInitials}
+                      </span>
+                    }
+                  />
+                ) : (
+                  <span aria-hidden="true" className="text-[11px] font-bold tracking-tight text-primary">
+                    {userInitials}
+                  </span>
+                )}
+              </div>
+              <span className="hidden md:inline text-[13px] font-semibold text-fg leading-none max-w-[136px] truncate">
+                {currentUser.name}
+              </span>
+              <ChevronDown size={13} className={`text-muted transition-transform hidden md:block ${openDropdown === 'profile' ? 'rotate-180' : ''}`} />
+            </button>
+
+            <Popover
+              open={openDropdown === 'profile'}
+              origin="top right"
+              className="absolute right-0 top-full mt-2.5 w-[min(248px,calc(100vw-2rem))] bg-surface border border-line rounded-2xl shadow-xl shadow-slate-900/10 p-1.5 z-50"
+            >
+              <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-fg truncate">{currentUser.name}</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-primary bg-systemBlue/10 px-1.5 py-0.5 rounded-full shrink-0">
+                    {currentUser.role}
+                  </span>
+                </div>
+                <span className="text-[11px] text-muted block mt-0.5 truncate">
+                  {currentUser.email || currentUser.barangay}
+                </span>
+              </div>
+
+              <div className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenDropdown(null);
+                    if (currentUser.role === 'Senior') {
+                      setView?.(ViewType.USER_REVIEW);
+                    } else {
+                      setIsSettingsOpen(true);
+                    }
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-slate-700 hover:bg-slate-100/80 dark:hover:bg-surface-elevated hover:text-systemBlue transition-colors"
+                >
+                  <UserCircle size={15} /> Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setIsSettingsOpen(true); setOpenDropdown(null); }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-slate-700 hover:bg-slate-100/80 dark:hover:bg-surface-elevated hover:text-systemBlue transition-colors"
+                >
+                  <Settings size={15} /> Preferences
+                </button>
+                {currentUser.role === 'Admin' && (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickAction(ViewType.HISTORY)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-slate-700 hover:bg-slate-100/80 dark:hover:bg-surface-elevated hover:text-systemBlue transition-colors"
+                  >
+                    <Activity size={15} /> Activity Logs
+                  </button>
+                )}
+              </div>
+
+              <div className="my-1 border-t border-slate-100"></div>
+
+              <button
+                type="button"
+                onClick={() => { onLogout(); setOpenDropdown(null); }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium text-rose-600 hover:bg-rose-50 transition-colors"
+              >
+                <LogOut size={15} /> Logout
+              </button>
             </Popover>
           </div>
         </div>
 
-        <div className="h-8 w-[1px] bg-slate-200 mx-1 hidden md:block"></div>
-
-        {/* Admin Profile */}
-        <div className="relative">
-          <button
-            onClick={() => toggleDropdown('profile')}
-            aria-expanded={openDropdown === 'profile'}
-            className="flex items-center gap-3 cursor-pointer p-1.5 pr-3 rounded-[16px] hover:bg-slate-50 border border-transparent hover:border-slate-200/60 transition-[background-color,border-color] duration-200 text-left group"
-          >
-            <div className="h-10 w-10 bg-slate-100 border border-slate-200/60 rounded-[12px] flex items-center justify-center relative overflow-hidden shrink-0 shadow-sm">
-              {currentUser.idPhoto ? (
-                <ProfilePhoto
-                  src={currentUser.idPhoto}
-                  name={currentUser.name}
-                  fallback={<User size={18} className="text-slate-600" />}
-                />
-              ) : (
-                <User size={18} className="text-slate-600" />
-              )}
-              <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full"></div>
-            </div>
-            <div className="hidden md:flex flex-col">
-              <span className="text-[13px] font-bold text-slate-900 leading-none mb-1.5">{currentUser.name}</span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[9px] font-bold uppercase tracking-widest text-systemBlue bg-systemBlue/10 px-1.5 py-0.5 rounded-md leading-none">
-                  {currentUser.role}
-                </span>
-                <span className="text-[10px] font-medium text-slate-500">{currentUser.barangay}</span>
-              </div>
-            </div>
-            <ChevronDown size={14} className={`text-slate-400 transition-transform ml-1 hidden lg:block ${openDropdown === 'profile' ? 'rotate-180' : ''}`} />
-          </button>
-
-          <Popover
-            open={openDropdown === 'profile'}
-            origin="top right"
-            className="absolute right-0 top-full mt-2 w-[min(256px,calc(100vw-2rem))] bg-white border border-slate-200/80 rounded-[18px] shadow-xl shadow-slate-200/40 py-2 z-50"
-          >
-            <div className="px-4 py-3 border-b border-slate-100 mb-1 lg:hidden">
-              <span className="text-[13px] font-bold text-slate-900 leading-none block mb-1">{currentUser.name}</span>
-              <span className="text-[11px] font-medium text-slate-500">{currentUser.email || 'Administrator'}</span>
-            </div>
-
-            <button className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-systemBlue transition-colors">
-              <UserCircle size={16} /> Profile
-            </button>
-            <button
-              onClick={() => { setIsSettingsOpen(true); setOpenDropdown(null); }}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-systemBlue transition-colors"
-            >
-              <Settings size={16} /> Preferences
-            </button>
-            <button className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-systemBlue transition-colors">
-              <Activity size={16} /> Activity Logs
-            </button>
-
-            <div className="my-1 border-t border-slate-100"></div>
-
-            <button
-              onClick={() => { onLogout(); setOpenDropdown(null); }}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-medium text-rose-500 hover:bg-rose-50 transition-colors"
-            >
-              <LogOut size={16} /> Logout
-            </button>
-          </Popover>
-        </div>
-      </div>
-
-      {/* Settings Modal (isolated in React.memo) */}
-      <HeaderSettingsModal open={isSettingsOpen} onClose={closeSettings} currentUser={currentUser} />
-    </header>
+        {/* Settings Modal (isolated in React.memo) */}
+        <HeaderSettingsModal open={isSettingsOpen} onClose={closeSettings} currentUser={currentUser} />
+      </header>
+    </div>
   );
 };
 

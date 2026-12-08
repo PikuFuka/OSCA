@@ -14,22 +14,22 @@
 :root {
   --motion-instant: 80ms;
   --motion-fast: 120ms;
-  --motion-base: 200ms;
-  --motion-slow: 320ms;
-  --motion-page: 360ms;
-  --motion-emphasis: 460ms;
+  --motion-base: 220ms;
+  --motion-slow: 360ms;
+  --motion-page: 420ms;
+  --motion-emphasis: 480ms;
 
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-standard: cubic-bezier(0.25, 0.8, 0.25, 1);
 
   --stagger-step: 30ms;
 
   --motion-distance-sm: 4px;
-  --motion-distance: 8px;
-  --motion-distance-lg: 14px;
+  --motion-distance: 7px;
+  --motion-distance-lg: 10px;
   --motion-scale-from: 0.96;
 
   --focus-ring-color: #2563eb;
@@ -56,13 +56,35 @@
 }
 
 @keyframes motion-scale-in {
-  from { opacity: 0; transform: translate3d(0, var(--motion-distance), 0) scale3d(var(--motion-scale-from), var(--motion-scale-from), 1); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale3d(0.965, 0.965, 1); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
 }
 
 @keyframes motion-scale-out {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
-  to { opacity: 0; transform: translate3d(0, var(--motion-distance-sm), 0) scale3d(0.98, 0.98, 1); }
+  to { opacity: 0; transform: translate3d(0, 10px, 0) scale3d(0.97, 0.97, 1); }
+}
+
+@keyframes modal-origin-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--modal-dx, 0px), var(--modal-dy, 14px), 0) scale3d(0.93, 0.93, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes modal-origin-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--modal-dx, 0px), var(--modal-dy, 14px), 0) scale3d(0.93, 0.93, 1);
+  }
 }
 
 @keyframes motion-pop-in {
@@ -73,16 +95,6 @@
 @keyframes motion-pop-out {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
   to { opacity: 0; transform: translate3d(0, calc(var(--motion-distance-sm) * -1), 0) scale3d(0.98, 0.98, 1); }
-}
-
-@keyframes motion-toast-in {
-  from { opacity: 0; transform: translate3d(0, calc(var(--motion-distance-lg) * -1), 0) scale3d(0.98, 0.98, 1); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
-}
-
-@keyframes motion-toast-out {
-  from { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
-  to { opacity: 0; transform: translate3d(0, calc(var(--motion-distance) * -1), 0) scale3d(0.97, 0.97, 1); }
 }
 
 @keyframes motion-enter {
@@ -97,12 +109,7 @@
    instead of 200+ per-bone gradient layers). */
 @keyframes motion-skeleton-pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.56; }
-}
-
-@keyframes motion-progress-shrink {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
+  50% { opacity: 0.64; }
 }
 
 /* Left-to-right clip reveal for KPI sparklines (matches Recharts' sweep
@@ -161,8 +168,14 @@ button:not(:disabled):active,
   outline-offset: 2px !important;
 }
 
-:where(input, select, textarea):focus-visible {
+:where(input, select, textarea):not(.border-0, .border-none, [data-focus-ring='none']):focus-visible {
   box-shadow: 0 0 0 3px var(--focus-ring-soft) !important;
+}
+
+:where(input, select, textarea)[data-focus-ring='none']:focus,
+:where(input, select, textarea)[data-focus-ring='none']:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -170,7 +183,7 @@ button:not(:disabled):active,
    -------------------------------------------------------------------------- */
 
 .motion-fade-in {
-  animation: motion-fade-in var(--motion-base) var(--ease-out) backwards;
+  animation: motion-fade-in var(--motion-slow) var(--ease-standard) backwards;
 }
 
 .motion-rise-in {
@@ -256,9 +269,17 @@ button:not(:disabled):active,
 }
 
 /* Hold chart animations until below-the-fold <Reveal> enters view or skeleton clears. */
+.motion-reveal[data-reveal='pending'] .chart-anim-bars-x .recharts-bar-rectangle,
 .motion-reveal[data-reveal='pending'] .chart-anim-bars-y .recharts-bar-rectangle,
 .motion-reveal[data-reveal='pending'] .chart-anim-line .recharts-line,
 .motion-reveal[data-reveal='pending'] .chart-anim-line .recharts-line-dots,
+.transition-content-layer--preparing .chart-enter,
+.transition-content-layer--preparing .motion-stagger > *,
+.transition-content-layer--preparing .stagger-sequence > *,
+.transition-content-layer--preparing .animate-in,
+.transition-content-layer--preparing .motion-fade-in,
+.transition-content-layer--preparing .motion-rise-in,
+.transition-content-layer--preparing .motion-state-in,
 .transition-content-layer--preparing .sparkline-reveal,
 .transition-content-layer--preparing .chart-anim-area .recharts-area,
 .transition-content-layer--preparing .chart-anim-area .recharts-area-dots,
@@ -287,15 +308,15 @@ button:not(:disabled):active,
 
 .motion-stagger > :nth-child(n + 7),
 .stagger-sequence > :nth-child(n + 7) {
-  animation: motion-fade-in var(--motion-base) var(--ease-out) backwards;
+  animation: motion-fade-in var(--motion-slow) var(--ease-standard) backwards;
   animation-delay: calc(6 * var(--stagger-step));
 }
 
 /* Table rows: single light opacity wave (no per-row transform layers). */
 tbody.motion-stagger > tr:nth-child(n),
 tbody.stagger-sequence > tr:nth-child(n) {
-  animation: motion-fade-in var(--motion-base) var(--ease-out) backwards;
-  animation-delay: calc(min(var(--i, 0), 8) * 10ms);
+  animation: motion-fade-in var(--motion-slow) var(--ease-standard) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 14ms);
 }
 
 tbody.motion-stagger > tr:nth-child(n + 7),
@@ -305,13 +326,14 @@ tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
 .motion-reveal[data-reveal='pending'] {
   opacity: 0;
   transform: translate3d(0, var(--motion-distance-lg), 0);
+  will-change: opacity, transform;
 }
 
 .motion-reveal[data-reveal='shown'] {
   opacity: 1;
   transform: translate3d(0, 0, 0);
   transition:
-    opacity var(--motion-page) var(--ease-out),
+    opacity var(--motion-page) var(--ease-standard),
     transform var(--motion-page) var(--ease-out);
 }
 
@@ -329,27 +351,40 @@ tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
    Presence: enter AND exit, driven by `data-state` from usePresence().
    -------------------------------------------------------------------------- */
 
+/* Modals use a smooth 0.4s GPU fade + origin-aware glide (zero backdrop blur for 60fps). */
+.motion-backdrop {
+  contain: strict;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 .motion-backdrop[data-state='open'],
 .modal-backdrop-in {
-  animation: motion-fade-in var(--motion-base) var(--ease-out) backwards;
+  animation: motion-fade-in 400ms var(--ease-out) backwards;
 }
 
 .motion-backdrop[data-state='closed'] {
-  animation: motion-fade-out var(--motion-base) var(--ease-in) both;
+  animation: motion-fade-out 400ms var(--ease-standard) both;
   pointer-events: none;
 }
 
 .motion-dialog {
   contain: layout style;
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme='dark'] .motion-dialog {
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
 }
 
 .motion-dialog[data-state='open'],
 .modal-panel-in {
-  animation: motion-scale-in var(--motion-slow) var(--ease-out) backwards;
+  animation: modal-origin-in 400ms var(--ease-out) backwards;
 }
 
 .motion-dialog[data-state='closed'] {
-  animation: motion-scale-out var(--motion-base) var(--ease-in) both;
+  animation: modal-origin-out 400ms var(--ease-standard) both;
+  pointer-events: none;
 }
 
 .motion-popover {
@@ -362,18 +397,7 @@ tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
 }
 
 .motion-popover[data-state='closed'] {
-  animation: motion-pop-out var(--motion-fast) var(--ease-in) both;
-  pointer-events: none;
-}
-
-.motion-toast[data-state='open'],
-.toast-enter {
-  animation: motion-toast-in var(--motion-slow) var(--ease-spring) backwards;
-}
-
-.motion-toast[data-state='closed'],
-.toast-exit {
-  animation: motion-toast-out var(--motion-base) var(--ease-in) both;
+  animation: motion-pop-out var(--motion-base) var(--ease-standard) both;
   pointer-events: none;
 }
 
@@ -483,17 +507,18 @@ tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
 }
 
 .transition-skeleton-layer--preparing {
-  /* Hold near the mid-pulse opacity so stopping the pulse never flashes brighter. */
-  opacity: 0.78;
+  opacity: 0.82;
+  transition: opacity var(--motion-fast) ease-out;
+  will-change: opacity, transform;
 }
 
 .transition-skeleton-layer--revealing {
-  /* Skeleton exits briskly so incoming view content fades in visibly rather than behind it. */
+  /* Smooth dissolve out while content glides in underneath. */
   opacity: 0;
   transform: scale3d(0.996, 0.996, 1);
   transition:
-    opacity var(--motion-base) var(--ease-in),
-    transform var(--motion-base) var(--ease-in);
+    opacity var(--motion-slow) var(--ease-standard),
+    transform var(--motion-slow) var(--ease-standard);
 }
 
 .transition-content-layer {
@@ -504,27 +529,28 @@ tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
 
 .transition-content-layer--preparing {
   opacity: 0;
-  transform: translate3d(0, 8px, 0);
+  transform: translate3d(0, 6px, 0);
+  will-change: opacity, transform;
 }
 
 .transition-content-layer--preparing.transition-content-layer--rise {
-  transform: translate3d(0, 5px, 0);
+  transform: translate3d(0, 4px, 0);
 }
 
 .transition-content-layer--revealing {
   opacity: 1;
   transform: translate3d(0, 0, 0);
   transition:
-    opacity var(--motion-page) var(--ease-out) 60ms,
-    transform var(--motion-page) var(--ease-out) 60ms;
+    opacity var(--motion-page) var(--ease-standard) 40ms,
+    transform var(--motion-page) var(--ease-out) 40ms;
 }
 
 .transition-content-layer--revealing.transition-content-layer--rise {
   opacity: 1;
   transform: translate3d(0, 0, 0);
   transition:
-    opacity var(--motion-slow) var(--ease-out) 50ms,
-    transform var(--motion-slow) var(--ease-out) 50ms;
+    opacity var(--motion-slow) var(--ease-standard) 30ms,
+    transform var(--motion-slow) var(--ease-out) 30ms;
 }
 
 .transition-content-layer--ready {
@@ -540,13 +566,6 @@ tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
    Component-specific motion
    -------------------------------------------------------------------------- */
 
-.toast-progress-bar {
-  transform-origin: left center;
-  animation-name: motion-progress-shrink;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-
 .motion-progress-fill {
   transform-origin: left center;
   transition: transform var(--motion-slow) var(--ease-out);
@@ -561,7 +580,7 @@ tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
 }
 
 .dashboard-chart-card:hover {
-  border-color: rgb(203 213 225);
+  border-color: rgb(var(--c-slate-300-line));
 }
 
 .dashboard-gender-bar {
@@ -592,9 +611,9 @@ tbody.stagger-sequence > tr:nth-child(n + 7) { --i: 8; }
     --motion-scale-from: 1;
   }
 
-  *,
-  *::before,
-  *::after {
+  *:not([data-toast-root], [data-toast-root] *),
+  *:not([data-toast-root], [data-toast-root] *)::before,
+  *:not([data-toast-root], [data-toast-root] *)::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;

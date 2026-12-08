@@ -4,6 +4,7 @@ export enum ViewType {
   ADD_MEMBER = 'ADD_MEMBER',
   MEMBER_REGISTRY = 'MEMBER_REGISTRY',
   AVAILABLE_IDS = 'AVAILABLE_IDS',
+  BIRTHDAY_CALENDAR = 'BIRTHDAY_CALENDAR',
   ACCOUNT = 'ACCOUNT',
   HISTORY = 'HISTORY',
   FINAL_REPORT = 'FINAL_REPORT',
@@ -118,6 +119,7 @@ export interface CurrentUser {
   email?: string;
   idPhoto?: string | null;
   forcePasswordChange?: boolean;
+  themePreference?: 'light' | 'dark' | 'system' | 'auto';
 }
 
 export interface PendingRequest {

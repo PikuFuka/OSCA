@@ -148,7 +148,7 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
         <div className="space-y-8 pb-12">
       {/* Welcome Section */}
       <div className="bg-gradient-to-r from-systemBlue to-blue-600 rounded-[2.5rem] p-8 md:p-12 text-white shadow-xl shadow-blue-900/10 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full opacity-60 -mr-16 -mt-16"></div>
+        <div className="absolute top-0 right-0 w-64 h-64 bg-[#ffffff]/5 rounded-full opacity-60 -mr-16 -mt-16"></div>
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-amber-500/10 rounded-full opacity-60 -ml-10 -mb-10"></div>
         
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -160,7 +160,7 @@ const UserDashboard: React.FC<UserDashboardProps> = ({ currentUser, notify }) =>
             <h1 className="text-3xl md:text-5xl font-black tracking-tight mb-2">Hello, {currentUser.name.split(' ')[0]}!</h1>
             <p className="text-blue-100 text-lg max-w-xl leading-relaxed">Welcome to your OSCA online portal.</p>
           </div>
-          <div className="bg-white/10 p-4 rounded-2xl border border-white/20 text-center min-w-[120px]">
+          <div className="bg-[#ffffff]/10 p-4 rounded-2xl border border-[#ffffff]/20 text-center min-w-[120px]">
              <p className="text-xs font-bold text-blue-200 uppercase mb-1">OSCA ID</p>
              <p className="text-2xl font-black text-white tracking-widest">{currentUser.id}</p>
           </div>

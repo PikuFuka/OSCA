@@ -12,7 +12,8 @@ const mapUserToCurrentUser = (user: any): CurrentUser => {
     barangay: user.barangay_assignment || user.barangay || '',
     email: user.email || '',
     idPhoto: user.idPhoto || null,
-    forcePasswordChange: user.force_password_change || false
+    forcePasswordChange: user.force_password_change || false,
+    themePreference: user.theme_preference || undefined,
   };
 };
 
